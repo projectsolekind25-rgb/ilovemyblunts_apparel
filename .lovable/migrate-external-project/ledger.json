@@ -1,0 +1,104 @@
+{
+  "source": "code-archive",
+  "source_name": "retail-template-main.zip",
+  "capabilities": [
+    {
+      "capability": "application code and routes",
+      "source": "TanStack Start storefront source with home, shop, collections, product, wishlist, cart, checkout, account, about, contact, and policy routes",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Wait for the Shopify setup choice, then port and verify the storefront pages and interactions."
+    },
+    {
+      "capability": "database schema",
+      "source": "Supabase project configuration and generated client scaffolding are present; the exported Drizzle schema is blank, no application tables or migrations were found, and no application query uses the client.",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Check whether the source project has customer or application data; use Lovable Cloud for any data/auth migration that is confirmed."
+    },
+    {
+      "capability": "application records",
+      "source": "No CSV, JSON, or other record export is attached; the product catalog is hard-coded in the source.",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "After the preview, request sanitized CSV or JSON exports if the source Supabase project contains application records."
+    },
+    {
+      "capability": "authentication identities",
+      "source": "Supabase auth scaffolding exists, but the account page is a placeholder and contains no sign-in or sign-up calls; no user export is attached.",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "After the preview, request the source user export with original user IDs, emails, profiles, roles, and memberships if accounts exist."
+    },
+    {
+      "capability": "authorization",
+      "source": "No database roles, RLS policies, or implemented admin routes were found; an admin dashboard appears only in the README wish list.",
+      "outcome": "none detected",
+      "status": "verified",
+      "next_action": "No authorization rules were present in the inspected archive."
+    },
+    {
+      "capability": "uploaded file bytes",
+      "source": "No product-photo files are included; all product and storefront image URLs in the source are empty. The archive includes a small brand-mark favicon.",
+      "outcome": "preserve available asset; missing product imagery pending",
+      "status": "pending",
+      "next_action": "Preserve the favicon and request the original product and editorial images after the preview."
+    },
+    {
+      "capability": "external providers",
+      "source": "Supabase project configuration and unused generated clients are present. Checkout explicitly identifies itself as a demo; no payment, email, analytics, or Shopify integration is implemented.",
+      "outcome": "migrate database/auth to Lovable Cloud if existing data or identities are confirmed; Shopify setup awaits the user's choice",
+      "status": "pending",
+      "next_action": "Wait for the Shopify setup answer; preserve no unimplemented payment or email provider."
+    },
+    {
+      "capability": "public endpoints",
+      "source": "No API routes or public endpoint handlers were found.",
+      "outcome": "none detected",
+      "status": "verified",
+      "next_action": "No public endpoints were present in the inspected archive."
+    },
+    {
+      "capability": "OAuth callbacks",
+      "source": "No OAuth providers or callback routes were found.",
+      "outcome": "none detected",
+      "status": "verified",
+      "next_action": "No OAuth callbacks were present in the inspected archive."
+    },
+    {
+      "capability": "webhooks",
+      "source": "No payment or other webhook handlers were found.",
+      "outcome": "none detected",
+      "status": "verified",
+      "next_action": "No webhooks were present in the inspected archive."
+    },
+    {
+      "capability": "schedules",
+      "source": "No scheduled jobs or cron handlers were found.",
+      "outcome": "none detected",
+      "status": "verified",
+      "next_action": "No schedules were present in the inspected archive."
+    },
+    {
+      "capability": "secrets and runtime configuration",
+      "source": "The inspector excluded the archive's .env file. The package manifest declares GH_PAGES; generated Supabase scaffolding references VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, and SUPABASE_SERVICE_ROLE_KEY. No secret values were read or copied.",
+      "outcome": "do not import source secrets; replace platform/database configuration as needed",
+      "status": "pending",
+      "next_action": "Request credentials only if a retained provider is found to be active and verification requires them."
+    },
+    {
+      "capability": "cutover",
+      "source": "The target project is a new Lovable preview; the source archive does not identify a published production URL.",
+      "outcome": "pending",
+      "status": "pending",
+      "next_action": "Verify the recreated experience before discussing production cutover."
+    },
+    {
+      "capability": "verification",
+      "source": "No target storefront has been implemented or tested yet.",
+      "outcome": "pending",
+      "status": "pending",
+      "next_action": "Verify routes, cart interactions, product browsing, checkout demo behavior, and responsive layouts after implementation."
+    }
+  ]
+}
