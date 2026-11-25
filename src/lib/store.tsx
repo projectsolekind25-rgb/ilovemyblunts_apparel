@@ -1,0 +1,126 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { products, type Product } from "@/data/products";
+
+export type CartLine = {
+  id: string;
+  slug: string;
+  size: string;
+  qty: number;
+};
+
+type StoreValue = {
+  lines: CartLine[];
+  cartOpen: boolean;
+  setCartOpen: (open: boolean) => void;
+  add: (product: Product, size: string, qty?: number) => void;
+  remove: (id: string, size: string) => void;
+  setQty: (id: string, size: string, qty: number) => void;
+  count: number;
+  subtotal: number;
+  wishlist: string[];
+  toggleWishlist: (id: string) => void;
+};
+
+const StoreContext = createContext<StoreValue | null>(null);
+
+function readArray<T>(key: string, fallback: T[]): T[] {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(key) ?? "null");
+    return Array.isArray(value) ? (value as T[]) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [lines, setLines] = useState<CartLine[]>([]);
+  const [wishlist, setWishlist] = useState<string[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setLines(readArray<CartLine>("ao_cart", []));
+    setWishlist(readArray<string>("ao_wishlist", []));
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    window.localStorage.setItem("ao_cart", JSON.stringify(lines));
+    window.localStorage.setItem("ao_wishlist", JSON.stringify(wishlist));
+  }, [hydrated, lines, wishlist]);
+
+  const add = useCallback((product: Product, size: string, qty = 1) => {
+    setLines((previous) => {
+      const found = previous.find((line) => line.id === product.id && line.size === size);
+      if (found) {
+        return previous.map((line) =>
+          line.id === product.id && line.size === size ? { ...line, qty: line.qty + qty } : line,
+        );
+      }
+      return [...previous, { id: product.id, slug: product.slug, size, qty }];
+    });
+    setCartOpen(true);
+  }, []);
+
+  const remove = useCallback((id: string, size: string) => {
+    setLines((previous) => previous.filter((line) => !(line.id === id && line.size === size)));
+  }, []);
+
+  const setQty = useCallback((id: string, size: string, qty: number) => {
+    setLines((previous) =>
+      qty <= 0
+        ? previous.filter((line) => !(line.id === id && line.size === size))
+        : previous.map((line) => (line.id === id && line.size === size ? { ...line, qty } : line)),
+    );
+  }, []);
+
+  const toggleWishlist = useCallback((id: string) => {
+    setWishlist((previous) =>
+      previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id],
+    );
+  }, []);
+
+  const { count, subtotal } = useMemo(() => {
+    return lines.reduce(
+      (totals, line) => {
+        const product = products.find((item) => item.id === line.id);
+        return {
+          count: totals.count + line.qty,
+          subtotal: totals.subtotal + (product ? product.price * line.qty : 0),
+        };
+      },
+      { count: 0, subtotal: 0 },
+    );
+  }, [lines]);
+
+  const value: StoreValue = {
+    lines,
+    cartOpen,
+    setCartOpen,
+    add,
+    remove,
+    setQty,
+    count,
+    subtotal,
+    wishlist,
+    toggleWishlist,
+  };
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+export function useStore() {
+  const context = useContext(StoreContext);
+  if (!context) throw new Error("useStore must be used inside StoreProvider");
+  return context;
+}

@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Storefront migration
+
+- Keep the migrated catalog in static source data and cart/wishlist state in browser storage until source exports confirm otherwise; never present demo checkout, account, contact, or newsletter actions as live services because the archive contains no active integrations.
