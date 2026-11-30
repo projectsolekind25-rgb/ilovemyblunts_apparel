@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import hero from "@/assets/anadaone-hero.jpg";
 import tracksuit from "@/assets/anadaone-tracksuit.jpg";
@@ -189,7 +190,7 @@ function Section({
   title: string;
   href?: string;
   linkLabel?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <section className="mx-auto max-w-[1600px] px-5 py-16 sm:px-8 sm:py-20 lg:px-10 lg:py-24">

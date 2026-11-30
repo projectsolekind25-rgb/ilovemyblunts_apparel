@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { WHATSAPP } from "@/data/products";
 
+const defaultPolicy = {
+  title: "Terms & Conditions",
+  body: [
+    "By placing an order you confirm the details supplied are accurate and complete.",
+    "Prices are shown in South African Rand and include VAT where applicable.",
+    "Product colours may vary slightly between screens and garment dye batches.",
+    "AnadaOne Clothing reserves the right to cancel and refund an order where stock is unavailable.",
+  ],
+};
+
 const content: Record<string, { title: string; body: string[] }> = {
   delivery: {
     title: "Delivery Information",
@@ -29,19 +39,11 @@ const content: Record<string, { title: string; body: string[] }> = {
       `For any privacy request, contact us on ${WHATSAPP}.`,
     ],
   },
-  terms: {
-    title: "Terms & Conditions",
-    body: [
-      "By placing an order you confirm the details supplied are accurate and complete.",
-      "Prices are shown in South African Rand and include VAT where applicable.",
-      "Product colours may vary slightly between screens and garment dye batches.",
-      "AnadaOne Clothing reserves the right to cancel and refund an order where stock is unavailable.",
-    ],
-  },
+  terms: defaultPolicy,
 };
 
 export const Route = createFileRoute("/policies/$slug")({
-  loader: ({ params }) => content[params.slug] ?? content["terms"]!,
+  loader: ({ params }) => content[params.slug] ?? defaultPolicy,
   head: ({ loaderData }) => ({
     meta: [
       { title: `${loaderData?.title ?? "Policies"} — AnadaOne Clothing` },

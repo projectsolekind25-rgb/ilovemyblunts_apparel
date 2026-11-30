@@ -31,7 +31,7 @@ export const Route = createFileRoute("/product/$slug")({
 });
 
 function ProductPage() {
-  const product = Route.useLoaderData() as Product;
+  const product = Route.useLoaderData();
   const { add, setCartOpen, wishlist, toggleWishlist } = useStore();
   const navigate = useNavigate();
   const [size, setSize] = useState<string | null>(null);
