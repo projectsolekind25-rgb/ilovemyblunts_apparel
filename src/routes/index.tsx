@@ -42,7 +42,7 @@ function Index() {
       {/* Hero Section — Full Viewport Height */}
       <section className="relative h-[100svh] min-h-[100svh] w-full overflow-hidden bg-background">
         <img
-          src="/hero.webp"
+          src={`${import.meta.env.BASE_URL}hero.webp`}
           alt="ILoveMyBlunts Streetwear"
           width={1920}
           height={1080}
