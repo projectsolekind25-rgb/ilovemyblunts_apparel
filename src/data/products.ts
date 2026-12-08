@@ -1,8 +1,3 @@
-import hero from "@/assets/anadaone-hero.jpg";
-import boxyTee from "@/assets/anadaone-boxy-tee.jpg";
-import greenPolo from "@/assets/anadaone-green-polo.jpg";
-import tracksuit from "@/assets/anadaone-tracksuit.jpg";
-
 export type Product = {
   id: string;
   slug: string;
@@ -25,7 +20,7 @@ export const products: Product[] = [
     name: "Atelier Tracksuit",
     price: 1290,
     category: "Tracksuits",
-    images: [tracksuit, hero],
+    images: [],
     badge: "New",
     sizes: ["S", "M", "L", "XL", "2XL"],
     stock: 14,
@@ -40,7 +35,7 @@ export const products: Product[] = [
     name: "Core Boxy Tee",
     price: 490,
     category: "Tees",
-    images: [boxyTee, greenPolo],
+    images: [],
     badge: "Best Seller",
     sizes: ["S", "M", "L", "XL"],
     stock: 42,
@@ -55,7 +50,7 @@ export const products: Product[] = [
     name: "Green Polo",
     price: 550,
     category: "Polos",
-    images: [greenPolo, hero],
+    images: [],
     sizes: ["S", "M", "L", "XL", "2XL"],
     stock: 9,
     description:
@@ -69,7 +64,7 @@ export const products: Product[] = [
     name: "Monogram Cap",
     price: 390,
     category: "Headwear",
-    images: [hero, greenPolo],
+    images: [],
     badge: "Low Stock",
     sizes: ["One Size"],
     stock: 4,
@@ -84,7 +79,7 @@ export const products: Product[] = [
     name: "Shadow Long-Sleeve",
     price: 790,
     category: "Tracksuits",
-    images: [tracksuit, boxyTee],
+    images: [],
     sizes: ["S", "M", "L", "XL"],
     stock: 21,
     description:
@@ -98,7 +93,7 @@ export const products: Product[] = [
     name: "Main Street Polo",
     price: 520,
     category: "Polos",
-    images: [greenPolo, hero],
+    images: [],
     badge: "New",
     sizes: ["S", "M", "L", "XL", "2XL"],
     stock: 33,
@@ -113,7 +108,7 @@ export const products: Product[] = [
     name: "Yaconsa Striped Polo",
     price: 650,
     category: "Polos",
-    images: [hero, greenPolo],
+    images: [],
     sizes: ["S", "M", "L", "XL"],
     stock: 7,
     description:
@@ -127,7 +122,7 @@ export const products: Product[] = [
     name: "Bucket Hat",
     price: 320,
     category: "Headwear",
-    images: [greenPolo, hero],
+    images: [],
     sizes: ["One Size"],
     stock: 0,
     description: "A lightweight cotton bucket hat with a structured brim and clean lines.",
@@ -150,4 +145,4 @@ export const WHATSAPP = "+27 69 430 8483";
 export const WHATSAPP_LINK = "https://wa.me/27694308483";
 export const INSTAGRAM_HANDLE = "ilovemyblunts_apparel";
 export const INSTAGRAM_LINK = "https://instagram.com/ilovemyblunts_apparel";
-export const STORE_ADDRESS = "Durban CBD, West Street, 320 Building, 4th Floor, Shop 423D";
+
