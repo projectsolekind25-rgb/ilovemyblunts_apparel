@@ -43,8 +43,8 @@ function Home() {
 
   return (
     <>
-      {/* Hero Section */}
-      <section className="relative h-[82svh] min-h-[560px] max-h-[980px] overflow-hidden bg-hero">
+      {/* Fullscreen Hero Section */}
+      <section className="relative flex h-[100svh] min-h-[100svh] flex-col justify-end overflow-hidden bg-hero">
         <img
           src={hero}
           alt="AnadaOne streetwear styled on Durban’s waterfront"
@@ -54,7 +54,7 @@ function Home() {
           className="absolute inset-0 h-full w-full object-cover object-[center_38%]"
         />
         <div className="hero-shade absolute inset-0" />
-        <div className="relative mx-auto flex h-full max-w-[1600px] flex-col justify-end px-5 pb-14 sm:px-8 sm:pb-20 lg:px-10">
+        <div className="relative mx-auto flex w-full max-w-[1600px] flex-col justify-end px-5 pb-12 sm:px-8 sm:pb-16 lg:px-10 lg:pb-20">
           <p className="text-[10px] uppercase tracking-[0.18em] text-hero-foreground/75">
             Durban · South Africa
           </p>
@@ -102,7 +102,7 @@ function Home() {
         </div>
       </div>
 
-      {/* New Arrivals — Horizontal Slide Carousel */}
+      {/* New Arrivals — Sideways Sliding Carousel */}
       <Section eyebrow="Just landed" title="New arrivals" href="/shop" linkLabel="View all">
         <Carousel opts={{ align: "start", dragFree: true }} className="w-full">
           <div className="relative">
@@ -194,7 +194,7 @@ function Home() {
         </div>
       </Section>
 
-      {/* Best Sellers — Horizontal Slide Carousel */}
+      {/* Best Sellers — Sideways Sliding Carousel */}
       <Section eyebrow="Loved most" title="Best sellers" href="/shop" linkLabel="Shop all">
         <Carousel opts={{ align: "start", dragFree: true }} className="w-full">
           <div className="relative">
@@ -232,7 +232,7 @@ function Home() {
         </div>
       </Section>
 
-      {/* Callout section (re-colors to red via styles.css) */}
+      {/* Callout section (displays in red with updated styles.css) */}
       <section className="mx-auto max-w-[1600px] px-5 pb-20 sm:px-8 lg:px-10 lg:pb-28">
         <Reveal>
           <div className="rounded-2xl bg-primary px-6 py-14 text-center text-primary-foreground sm:px-12 sm:py-20">
