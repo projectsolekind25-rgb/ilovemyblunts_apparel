@@ -30,7 +30,7 @@ export const products: Product[] = [
     sizes: ["S", "M", "L", "XL", "2XL"],
     stock: 14,
     description:
-      "Black zip-up tracksuit with the encircled A monogram and contrast white stripes. Made for movement, finished clean.",
+      "Black zip-up tracksuit with contrast white stripes. Made for movement, finished clean.",
     createdAt: 5,
     sold: 210,
   },
@@ -74,7 +74,7 @@ export const products: Product[] = [
     sizes: ["One Size"],
     stock: 4,
     description:
-      "A clean six-panel cap with an encircled A mark. Everyday shape with a structured crown.",
+      "A clean six-panel cap. Everyday shape with a structured crown.",
     createdAt: 2,
     sold: 320,
   },
@@ -124,7 +124,7 @@ export const products: Product[] = [
   {
     id: "8",
     slug: "encircled-a-bucket-hat",
-    name: "Encircled A Bucket Hat",
+    name: "Bucket Hat",
     price: 320,
     category: "Headwear",
     images: [greenPolo, hero],
@@ -146,6 +146,8 @@ export const formatPrice = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value);
 
-export const WHATSAPP = "+27 79 909 0379";
-export const WHATSAPP_LINK = "https://wa.me/27799090379";
+export const WHATSAPP = "+27 69 430 8483";
+export const WHATSAPP_LINK = "https://wa.me/27694308483";
+export const INSTAGRAM_HANDLE = "ilovemyblunts_apparel";
+export const INSTAGRAM_LINK = "https://instagram.com/ilovemyblunts_apparel";
 export const STORE_ADDRESS = "Durban CBD, West Street, 320 Building, 4th Floor, Shop 423D";
