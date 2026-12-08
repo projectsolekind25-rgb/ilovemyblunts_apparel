@@ -64,7 +64,7 @@ export function Nav() {
           <Menu className="h-5 w-5" strokeWidth={1.5} />
         </Button>
 
-        <Link to="/" className="shrink-0" aria-label="AnadaOne Clothing home">
+        <Link to="/" className="shrink-0" aria-label="ILoveMyBlunts home">
           <Wordmark />
         </Link>
 
