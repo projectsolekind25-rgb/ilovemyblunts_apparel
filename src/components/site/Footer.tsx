@@ -41,7 +41,8 @@ export function Footer() {
       <div className="mx-auto max-w-[1600px] px-5 py-16 md:px-10 md:py-24">
         <div className="grid gap-12 lg:grid-cols-[1.2fr_2fr]">
           <div>
-            <LogoMark className="h-10 w-10" />
+            <LogoMark className="h-10 w-auto sm:h-12" />
+
             <p className="mt-6 max-w-sm font-display text-3xl font-bold uppercase leading-[1.02] sm:text-4xl">
               Built in Durban.<br />Worn everywhere.
             </p>
