@@ -103,7 +103,7 @@ export function Footer() {
         </div>
 
         <p className="mt-8 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-          © {new Date().getFullYear()} AnadaOne Clothing · Nationwide delivery across South Africa
+          © {new Date().getFullYear()} ILoveMyBlunts · Nationwide delivery across South Africa
         </p>
       </div>
     </footer>
