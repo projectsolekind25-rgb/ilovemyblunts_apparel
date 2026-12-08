@@ -1,16 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import hero from "@/assets/anadaone-hero.jpg";
-import tracksuit from "@/assets/anadaone-tracksuit.jpg";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/site/Reveal";
 
 export const Route = createFileRoute("/collections")({
   head: () => ({
     meta: [
-      { title: "Collections — AnadaOne Clothing" },
-      { name: "description", content: "Explore AnadaOne Clothing’s limited-run streetwear collections, designed in Durban." },
-      { property: "og:title", content: "Collections — AnadaOne Clothing" },
-      { property: "og:description", content: "Limited-run South African streetwear from AnadaOne." },
+      { title: "Collections — ILoveMyBlunts" },
+      {
+        name: "description",
+        content: "Explore ILoveMyBlunts limited-run streetwear collections, designed in Durban.",
+      },
+      { property: "og:title", content: "Collections — ILoveMyBlunts" },
+      {
+        property: "og:description",
+        content: "Limited-run South African streetwear from ILoveMyBlunts.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -19,9 +24,21 @@ export const Route = createFileRoute("/collections")({
 });
 
 const collections = [
-  { name: "Monochrome Essentials", count: "9 pieces", image: tracksuit, copy: "Quiet colour, strong construction. The foundation layer of the AnadaOne wardrobe." },
-  { name: "Main Street Utility", count: "6 pieces", image: hero, copy: "Street silhouettes made for the pace of Durban and beyond." },
-  { name: "Atelier Line", count: "5 pieces", image: tracksuit, copy: "Small-run layers, made with movement and longevity in mind." },
+  {
+    name: "Monochrome Essentials",
+    count: "9 pieces",
+    copy: "Quiet colour, strong construction. The foundation layer of the ILoveMyBlunts wardrobe.",
+  },
+  {
+    name: "Main Street Utility",
+    count: "6 pieces",
+    copy: "Street silhouettes made for the pace of Durban and beyond.",
+  },
+  {
+    name: "Atelier Line",
+    count: "5 pieces",
+    copy: "Small-run layers, made with movement and longevity in mind.",
+  },
 ];
 
 function Collections() {
@@ -31,16 +48,29 @@ function Collections() {
         <p className="eyebrow">Curated</p>
         <h1 className="display-xl mt-3 text-4xl sm:text-6xl">Collections</h1>
       </header>
-      <div className="mt-10 grid gap-5">
+
+      <div className="mt-10 grid gap-6 md:grid-cols-3">
         {collections.map((collection, index) => (
           <Reveal key={collection.name} delay={index * 70}>
-            <Link to="/shop" className="group grid overflow-hidden rounded-2xl bg-surface md:grid-cols-2">
-              <div className="overflow-hidden"><img src={collection.image} alt={collection.name} width={1024} height={1536} loading="lazy" className="h-full min-h-[320px] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" /></div>
-              <div className="flex flex-col items-start justify-center gap-4 p-6 sm:p-10 lg:p-14">
+            <Link
+              to="/shop"
+              className="group flex h-full flex-col justify-between rounded-2xl border border-border bg-surface p-7 sm:p-10 transition-colors hover:border-foreground/30"
+            >
+              <div className="space-y-4">
                 <p className="eyebrow">{collection.count}</p>
-                <h2 className="display-xl text-3xl sm:text-4xl">{collection.name}</h2>
-                <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{collection.copy}</p>
-                <Button variant="link" className="h-auto px-0">Shop collection</Button>
+                <h2 className="display-xl text-2xl sm:text-3xl">{collection.name}</h2>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {collection.copy}
+                </p>
+              </div>
+
+              <div className="mt-8 pt-4">
+                <Button
+                  variant="link"
+                  className="h-auto p-0 font-medium text-foreground group-hover:text-primary"
+                >
+                  Shop collection <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </Button>
               </div>
             </Link>
           </Reveal>
