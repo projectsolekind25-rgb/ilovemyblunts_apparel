@@ -1,7 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import hero from "@/assets/anadaone-hero.jpg";
-import tracksuit from "@/assets/anadaone-tracksuit.jpg";
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/site/Reveal";
 
@@ -9,9 +7,16 @@ export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
       { title: "Our Story — ILoveMyBlunts" },
-      { name: "description", content: "ILoveMyBlunts is rooted in Durban, creating South African streetwear with quality, confidence and individuality." },
+      {
+        name: "description",
+        content:
+          "ILoveMyBlunts is rooted in Durban, creating South African streetwear with quality, confidence and individuality.",
+      },
       { property: "og:title", content: "Our Story — ILoveMyBlunts" },
-      { property: "og:description", content: "Durban streetwear with quality, confidence and individuality." },
+      {
+        property: "og:description",
+        content: "Durban streetwear with quality, confidence and individuality.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -21,9 +26,24 @@ export const Route = createFileRoute("/about")({
 
 const milestones = [
   { year: "2021", title: "The first drop", detail: "Twelve hoodies sewn and numbered in Durban CBD." },
-  { year: "2022", title: "Studio space", detail: "Opened our studio at 320 Building, West Street." },
+  { year: "2022", title: "The standard", detail: "Refining our cuts, heavyweight cottons, and custom trims." },
   { year: "2023", title: "Nationwide", detail: "Courier partnerships bring ILoveMyBlunts to every province." },
   { year: "Today", title: "Small runs, big vision", detail: "Still cut, sewn, and finished with the same attention." },
+];
+
+const values = [
+  {
+    title: "Cut & construction",
+    body: "Heavy cottons, custom ribbing, and clean bar-tacking. Pieces that hold their shape after wash cycles.",
+  },
+  {
+    title: "Controlled quantities",
+    body: "We release in limited drops. When a silhouette sells through, it rarely comes back the same way.",
+  },
+  {
+    title: "South African roots",
+    body: "Designed in Durban, inspired by the pace and pulse of our streets, shipped to every door nationwide.",
+  },
 ];
 
 function About() {
@@ -35,47 +55,71 @@ function About() {
           Crafted in Durban. Built to outlast.
         </h1>
 
-        <div className="relative mt-12 min-h-[460px] overflow-hidden rounded-2xl sm:mt-16 sm:min-h-[580px]">
-          <img src={tracksuit} alt="ILoveMyBlunts streetwear editorial in Durban" width={1024} height={1536} className="absolute inset-0 h-full w-full object-cover object-[center_35%]" />
-          <div className="editorial-shade absolute inset-0" />
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-[1600px] px-5 py-20 sm:px-8 sm:py-28 lg:px-10">
-        <div className="grid gap-12 lg:grid-cols-2 lg:gap-20">
-          <div className="space-y-6 text-base leading-relaxed text-muted-foreground sm:text-lg">
-            <p className="font-display text-2xl font-bold text-foreground sm:text-3xl">
-              Streetwear that honours where it came from.
+        <div className="mt-12 rounded-2xl border border-border bg-surface p-8 sm:mt-16 sm:p-14 lg:p-16">
+          <div className="max-w-2xl space-y-4">
+            <p className="eyebrow">Independent streetwear</p>
+            <h2 className="display-xl text-2xl sm:text-4xl">Quality over volume.</h2>
+            <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+              ILoveMyBlunts began with a simple question: why settle for fast-fashion blanks when we can build silhouettes that last? We make streetwear for individuals who value weight, precision, and authentic Durban culture.
             </p>
-            <p>ILoveMyBlunts began with a simple question: why should considered streetwear have to be imported? What started with small hand-finished runs grew into a Durban label with a community across South Africa.</p>
-            <p>Every piece is developed locally — selecting heavy cottons, refining fits over months, and keeping runs deliberately limited so what you wear stays personal.</p>
-          </div>
-
-          <div className="space-y-8 rounded-2xl bg-surface p-8 sm:p-12">
-            <p className="eyebrow">Milestones</p>
-            <div className="space-y-6">
-              {milestones.map((m) => (
-                <div key={m.year} className="border-b border-border pb-5 last:border-b-0 last:pb-0">
-                  <div className="flex items-baseline justify-between">
-                    <span className="font-display text-xl font-bold">{m.title}</span>
-                    <span className="font-mono text-xs text-muted-foreground">{m.year}</span>
-                  </div>
-                  <p className="mt-1 text-sm text-muted-foreground">{m.detail}</p>
-                </div>
-              ))}
-            </div>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1600px] px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10">
+      {/* Values */}
+      <section className="mx-auto max-w-[1600px] px-5 py-20 sm:px-8 sm:py-28 lg:px-10">
+        <div className="grid gap-6 md:grid-cols-3">
+          {values.map((v, i) => (
+            <Reveal key={v.title} delay={i * 80}>
+              <div className="h-full rounded-2xl border border-border bg-surface p-8 sm:p-10">
+                <p className="eyebrow">0{i + 1}</p>
+                <h3 className="display-xl mt-4 text-2xl">{v.title}</h3>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{v.body}</p>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* Timeline */}
+      <section className="border-t border-border bg-surface/40 py-20 sm:py-28">
+        <div className="mx-auto max-w-[1600px] px-5 sm:px-8 lg:px-10">
+          <header className="max-w-xl">
+            <p className="eyebrow">Milestones</p>
+            <h2 className="display-xl mt-3 text-3xl sm:text-5xl">How we got here</h2>
+          </header>
+
+          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {milestones.map((m, i) => (
+              <Reveal key={m.year} delay={i * 70}>
+                <div className="rounded-xl border border-border bg-background p-6">
+                  <span className="font-mono text-xs uppercase tracking-widest text-primary">
+                    {m.year}
+                  </span>
+                  <h3 className="mt-3 text-lg font-semibold">{m.title}</h3>
+                  <p className="mt-2 text-sm text-muted-foreground">{m.detail}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="mx-auto max-w-[1600px] px-5 py-20 text-center sm:px-8 sm:py-28 lg:px-10">
         <Reveal>
-          <div className="rounded-2xl bg-primary px-6 py-14 text-center text-primary-foreground sm:px-12 sm:py-20">
-            <h2 className="display-xl mx-auto max-w-[12ch] text-3xl sm:text-5xl">Join the movement.</h2>
-            <p className="mx-auto mt-4 max-w-md text-sm text-primary-foreground/80 sm:text-base">Shop limited-run essentials crafted for everyday movement.</p>
-            <Button asChild variant="outline" className="mt-8 border-primary-foreground/50 bg-background text-foreground hover:bg-background/85">
-              <Link to="/shop">Explore the shop <ArrowRight className="h-4 w-4" /></Link>
-            </Button>
+          <div className="mx-auto max-w-xl space-y-5">
+            <h2 className="display-xl text-3xl sm:text-5xl">Wear the movement.</h2>
+            <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Limited runs released every season. Dispatched from Durban nationwide.
+            </p>
+            <div>
+              <Button asChild size="lg">
+                <Link to="/shop">
+                  Shop the collection <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
           </div>
         </Reveal>
       </section>
