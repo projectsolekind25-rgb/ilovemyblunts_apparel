@@ -7,7 +7,7 @@ const defaultPolicy = {
     "By placing an order you confirm the details supplied are accurate and complete.",
     "Prices are shown in South African Rand and include VAT where applicable.",
     "Product colours may vary slightly between screens and garment dye batches.",
-    "AnadaOne Clothing reserves the right to cancel and refund an order where stock is unavailable.",
+    "ILoveMyBlunts reserves the right to cancel and refund an order where stock is unavailable.",
   ],
 };
 
@@ -17,7 +17,7 @@ const content: Record<string, { title: string; body: string[] }> = {
     body: [
       "We deliver nationwide across South Africa via courier. Orders placed before 13:00 on a working day are dispatched the same day.",
       "Standard courier takes 2–4 working days and is free on orders over R1500. Express courier takes 1–2 working days at R160.",
-      "Collection is available from our Durban CBD store on West Street, 320 Building, 4th Floor, Shop 423D.",
+      "All parcels are dispatched from Durban and delivered directly to your door anywhere in South Africa.",
       "Tracking details are sent by SMS and email as soon as your parcel is scanned by the courier.",
     ],
   },
@@ -46,10 +46,10 @@ export const Route = createFileRoute("/policies/$slug")({
   loader: ({ params }) => content[params.slug] ?? defaultPolicy,
   head: ({ loaderData }) => ({
     meta: [
-      { title: `${loaderData?.title ?? "Policies"} — AnadaOne Clothing` },
-      { name: "description", content: loaderData?.body[0] ?? "AnadaOne Clothing customer policies." },
-      { property: "og:title", content: `${loaderData?.title ?? "Policies"} — AnadaOne Clothing` },
-      { property: "og:description", content: loaderData?.body[0] ?? "AnadaOne Clothing customer policies." },
+      { title: `${loaderData?.title ?? "Policies"} — ILoveMyBlunts` },
+      { name: "description", content: loaderData?.body[0] ?? "ILoveMyBlunts customer policies." },
+      { property: "og:title", content: `${loaderData?.title ?? "Policies"} — ILoveMyBlunts` },
+      { property: "og:description", content: loaderData?.body[0] ?? "ILoveMyBlunts customer policies." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -62,7 +62,11 @@ function Policy() {
   return (
     <div className="mx-auto max-w-3xl px-5 pb-24 pt-28 sm:pt-36">
       <h1 className="display-xl text-4xl sm:text-6xl">{data.title}</h1>
-      <div className="mt-8 space-y-5 text-sm leading-relaxed text-muted-foreground">{data.body.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</div>
+      <div className="mt-8 space-y-5 text-sm leading-relaxed text-muted-foreground">
+        {data.body.map((paragraph) => (
+          <p key={paragraph}>{paragraph}</p>
+        ))}
+      </div>
     </div>
   );
 }
