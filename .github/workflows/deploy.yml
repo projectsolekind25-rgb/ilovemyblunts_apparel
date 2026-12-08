@@ -19,33 +19,54 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
+
+      - name: Update npm
+        run: npm install -g npm@latest
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
 
       - name: Build website
         run: npm run build
 
-      - name: Prepare website
+      - name: Prepare GitHub Pages files
         run: |
           mkdir -p _site
-          cp -r .output/public/. _site/
-          test -f _site/index.html
-          cp _site/index.html _site/404.html
-          find _site -name '*.html' -exec sed -i 's|"/assets/|"./assets/|g' {} +
 
-      - name: Setup Pages
+          if [ -d ".output/public" ]; then
+            cp -r .output/public/. _site/
+          elif [ -d "dist/client" ]; then
+            cp -r dist/client/. _site/
+          else
+            echo "ERROR: No supported static output directory found."
+            echo "Checking available build directories:"
+            ls -la
+            exit 1
+          fi
+
+          if [ ! -f "_site/index.html" ]; then
+            echo "ERROR: index.html was not generated."
+            exit 1
+          fi
+
+          cp _site/index.html _site/404.html
+
+          echo "Website files prepared successfully:"
+          ls -la _site
+
+      - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload artifact
+      - name: Upload website artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -53,11 +74,14 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
-      - name: Deploy
+      - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
 
