@@ -8,7 +8,7 @@ interface LogoProps {
 export function Logo({ className, alt = "iLovemyblunts" }: LogoProps) {
   return (
     <img
-      src="/Logo.png"
+      src={`${import.meta.env.BASE_URL}Logo.png`}
       alt={alt}
       width={192}
       height={64}
