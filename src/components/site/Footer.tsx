@@ -1,12 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Instagram, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Instagram, MessageCircle, Phone } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   INSTAGRAM_HANDLE,
   INSTAGRAM_LINK,
-  STORE_ADDRESS,
   WHATSAPP,
   WHATSAPP_LINK,
 } from "@/data/products";
@@ -53,10 +52,6 @@ export function Footer() {
               Built in Durban.<br />Worn everywhere.
             </p>
             <div className="mt-8 space-y-3 text-sm text-muted-foreground">
-              <p className="flex gap-3">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
-                <span>{STORE_ADDRESS}</span>
-              </p>
               <p className="flex items-center gap-3">
                 <Phone className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                 <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="link-underline">
