@@ -14,7 +14,7 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: "AnadaOne Clothing — Premium South African Streetwear" },
       { name: "description", content: "Durban-made streetwear with quality, confidence and individuality. Browse limited-run essentials with nationwide delivery across South Africa." },
-      { property: "og:title", content: "AnadaOne Clothing — Designed for those who move different" },
+      { property: "og:title", content: "AnadaOne Clothing — Premium South African Streetwear" },
       { property: "og:description", content: "Premium South African streetwear, made in Durban and delivered nationwide." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -43,10 +43,7 @@ function Home() {
           <p className="text-[10px] uppercase tracking-[0.18em] text-hero-foreground/75">
             Durban · South Africa
           </p>
-          <h1 className="display-xl mt-5 max-w-[12ch] text-4xl text-hero-foreground sm:text-6xl lg:text-8xl">
-            Designed for those who move different.
-          </h1>
-          <p className="mt-6 max-w-md text-sm leading-relaxed text-hero-foreground/80 sm:text-base">
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-hero-foreground/85 sm:text-base">
             Premium South African streetwear built with quality, confidence and individuality.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -211,3 +208,4 @@ function Section({
     </section>
   );
 }
+
