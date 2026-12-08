@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
-import hero from "@/assets/anadaone-hero.jpg";
 import tracksuit from "@/assets/anadaone-tracksuit.jpg";
 import greenPolo from "@/assets/anadaone-green-polo.jpg";
 import { Button } from "@/components/ui/button";
@@ -15,6 +14,8 @@ import {
   CarouselPrevious,
 } from "@/components/ui/carousel";
 import { categories, formatPrice, products } from "@/data/products";
+
+const heroImage = "/hero.webp";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -46,8 +47,8 @@ function Home() {
       {/* Fullscreen Hero Section */}
       <section className="relative flex h-[100svh] min-h-[100svh] flex-col justify-end overflow-hidden bg-hero">
         <img
-          src={hero}
-          alt="AnadaOne streetwear styled on Durban’s waterfront"
+          src={heroImage}
+          alt="AnadaOne streetwear"
           width={1024}
           height={1536}
           fetchPriority="high"
@@ -165,7 +166,7 @@ function Home() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
           {categories.map((category, index) => {
             const image =
-              products.find((product) => product.category === category)?.images[0] ?? hero;
+              products.find((product) => product.category === category)?.images[0] ?? heroImage;
             return (
               <Reveal key={category} delay={index * 60}>
                 <Link
@@ -217,22 +218,24 @@ function Home() {
       {/* Edit showcase */}
       <Section eyebrow="From the streets" title="The AnadaOne edit">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[hero, greenPolo, tracksuit, products[1]?.images[0] ?? hero].map((image, index) => (
-            <Reveal key={`${image}-${index}`} delay={index * 50}>
-              <img
-                src={image}
-                alt={`AnadaOne streetwear look ${index + 1}`}
-                width={1024}
-                height={1536}
-                loading="lazy"
-                className="aspect-[4/5] w-full rounded-lg object-cover"
-              />
-            </Reveal>
-          ))}
+          {[heroImage, greenPolo, tracksuit, products[1]?.images[0] ?? heroImage].map(
+            (image, index) => (
+              <Reveal key={`${image}-${index}`} delay={index * 50}>
+                <img
+                  src={image}
+                  alt={`AnadaOne streetwear look ${index + 1}`}
+                  width={1024}
+                  height={1536}
+                  loading="lazy"
+                  className="aspect-[4/5] w-full rounded-lg object-cover"
+                />
+              </Reveal>
+            ),
+          )}
         </div>
       </Section>
 
-      {/* Callout section (displays in red with updated styles.css) */}
+      {/* Callout section */}
       <section className="mx-auto max-w-[1600px] px-5 pb-20 sm:px-8 lg:px-10 lg:pb-28">
         <Reveal>
           <div className="rounded-2xl bg-primary px-6 py-14 text-center text-primary-foreground sm:px-12 sm:py-20">
