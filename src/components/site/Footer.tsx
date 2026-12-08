@@ -1,9 +1,15 @@
 import { Link } from "@tanstack/react-router";
-import { Instagram, MapPin, Phone } from "lucide-react";
+import { Instagram, MapPin, MessageCircle, Phone } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { STORE_ADDRESS, WHATSAPP, WHATSAPP_LINK } from "@/data/products";
+import {
+  INSTAGRAM_HANDLE,
+  INSTAGRAM_LINK,
+  STORE_ADDRESS,
+  WHATSAPP,
+  WHATSAPP_LINK,
+} from "@/data/products";
 import { LogoMark } from "./Logo";
 
 const groups = [
@@ -53,7 +59,9 @@ export function Footer() {
               </p>
               <p className="flex items-center gap-3">
                 <Phone className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-                <a href={WHATSAPP_LINK} className="link-underline">{WHATSAPP}</a>
+                <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="link-underline">
+                  {WHATSAPP}
+                </a>
               </p>
             </div>
           </div>
@@ -65,7 +73,12 @@ export function Footer() {
                 <ul className="mt-5 space-y-3">
                   {group.links.map((link) => (
                     <li key={link.label}>
-                      <Link to={link.to} className="link-underline text-sm text-muted-foreground hover:text-foreground">{link.label}</Link>
+                      <Link
+                        to={link.to}
+                        className="link-underline text-sm text-muted-foreground hover:text-foreground"
+                      >
+                        {link.label}
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -94,11 +107,33 @@ export function Footer() {
             />
             <Button type="submit" size="sm">Join</Button>
           </form>
-          <div className="flex items-center gap-5">
-            <a href="https://instagram.com" aria-label="Instagram" className="grid h-11 w-11 place-items-center rounded-full border border-border">
-              <Instagram className="h-4 w-4" strokeWidth={1.5} />
+
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+            <a
+              href={INSTAGRAM_LINK}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Follow @${INSTAGRAM_HANDLE} on Instagram`}
+              className="flex items-center gap-2 text-xs uppercase tracking-[0.14em] text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <span className="grid h-10 w-10 place-items-center rounded-full border border-border">
+                <Instagram className="h-4 w-4" strokeWidth={1.5} />
+              </span>
+              <span>Instagram</span>
             </a>
-            <a href={WHATSAPP_LINK} className="link-underline text-[10px] uppercase tracking-[0.14em]">WhatsApp</a>
+
+            <a
+              href={WHATSAPP_LINK}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Chat with us on WhatsApp"
+              className="flex items-center gap-2 text-xs uppercase tracking-[0.14em] text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <span className="grid h-10 w-10 place-items-center rounded-full border border-border">
+                <MessageCircle className="h-4 w-4" strokeWidth={1.5} />
+              </span>
+              <span>WhatsApp</span>
+            </a>
           </div>
         </div>
 
@@ -109,3 +144,4 @@ export function Footer() {
     </footer>
   );
 }
+
