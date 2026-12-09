@@ -132,7 +132,32 @@ export const products: Product[] = [
 ];
 
 export const categories = ["Tracksuits", "Tees", "Polos", "Headwear"] as const;
-export const findProduct = (slug: string) => products.find((product) => product.slug === slug);
+
+export const CATALOG_STORAGE_KEY = "ilmb_catalog_products";
+
+/**
+ * Reads products saved from the Admin dashboard, falling back to initial catalog
+ */
+export function getCatalogProducts(): Product[] {
+  if (typeof window === "undefined") return products;
+  try {
+    const saved = window.localStorage.getItem(CATALOG_STORAGE_KEY);
+    if (saved) {
+      const parsed: unknown = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed as Product[];
+      }
+    }
+  } catch {
+    // fallback to static products
+  }
+  return products;
+}
+
+export const findProduct = (slug: string) => {
+  const all = getCatalogProducts();
+  return all.find((product) => product.slug === slug);
+};
 
 export const formatPrice = (value: number) =>
   new Intl.NumberFormat("en-ZA", {
@@ -145,4 +170,5 @@ export const WHATSAPP = "+27 69 430 8483";
 export const WHATSAPP_LINK = "https://wa.me/27694308483";
 export const INSTAGRAM_HANDLE = "ilovemyblunts_apparel";
 export const INSTAGRAM_LINK = "https://instagram.com/ilovemyblunts_apparel";
+
 
