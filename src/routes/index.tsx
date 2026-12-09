@@ -11,7 +11,8 @@ import {
 } from "@/components/ui/carousel";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Reveal } from "@/components/site/Reveal";
-import { categories, products } from "@/data/products";
+import { categories } from "@/data/products";
+import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -34,8 +35,9 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const newArrivals = products.filter((p) => p.badge === "New" || p.createdAt >= 4);
-  const bestSellers = products.filter((p) => p.sold >= 150);
+  const { catalog } = useStore();
+  const newArrivals = catalog.filter((p) => p.badge === "New" || p.createdAt >= 4);
+  const bestSellers = catalog.filter((p) => p.sold >= 150);
 
   return (
     <div className="space-y-16 pb-24 sm:space-y-24 sm:pb-32">
@@ -129,7 +131,7 @@ function Index() {
         </Carousel>
       </Section>
 
-      {/* Video Feature Section (Replaces Monochrome Essentials) */}
+      {/* Video Feature Section */}
       <section className="mx-auto max-w-[1600px] px-5 py-6 sm:px-8 lg:px-10">
         <Reveal>
           <div className="relative min-h-[480px] overflow-hidden rounded-2xl bg-surface sm:min-h-[620px]">
@@ -211,7 +213,7 @@ function Index() {
         </Carousel>
       </Section>
 
-      {/* Callout section */}
+      {/* Studio Callout */}
       <section className="mx-auto max-w-[1600px] px-5 pb-20 sm:px-8 lg:px-10 lg:pb-28">
         <Reveal>
           <div className="flex flex-col items-start justify-between gap-8 rounded-2xl bg-surface p-8 sm:p-14 lg:flex-row lg:items-center lg:p-16">
@@ -272,4 +274,5 @@ function Section({
     </section>
   );
 }
+
 
