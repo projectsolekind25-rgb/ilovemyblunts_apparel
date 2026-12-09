@@ -7,7 +7,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { products, type Product } from "@/data/products";
+import {
+  CATALOG_STORAGE_KEY,
+  getCatalogProducts,
+  products as defaultProducts,
+  type Product,
+} from "@/data/products";
 
 export type CartLine = {
   id: string;
@@ -18,6 +23,7 @@ export type CartLine = {
 
 type StoreValue = {
   lines: CartLine[];
+  catalog: Product[];
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
   add: (product: Product, size: string, qty?: number) => void;
@@ -27,6 +33,7 @@ type StoreValue = {
   subtotal: number;
   wishlist: string[];
   toggleWishlist: (id: string) => void;
+  refreshCatalog: () => void;
 };
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -44,14 +51,33 @@ function readArray<T>(key: string, fallback: T[]): T[] {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
+  const [catalog, setCatalog] = useState<Product[]>(defaultProducts);
   const [cartOpen, setCartOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+
+  const refreshCatalog = useCallback(() => {
+    setCatalog(getCatalogProducts());
+  }, []);
 
   useEffect(() => {
     setLines(readArray<CartLine>("ao_cart", []));
     setWishlist(readArray<string>("ao_wishlist", []));
+    setCatalog(getCatalogProducts());
     setHydrated(true);
-  }, []);
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === CATALOG_STORAGE_KEY) {
+        setCatalog(getCatalogProducts());
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("ilmb_catalog_updated", refreshCatalog);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("ilmb_catalog_updated", refreshCatalog);
+    };
+  }, [refreshCatalog]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -93,7 +119,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const { count, subtotal } = useMemo(() => {
     return lines.reduce(
       (totals, line) => {
-        const product = products.find((item) => item.id === line.id);
+        const product = catalog.find((item) => item.id === line.id);
         return {
           count: totals.count + line.qty,
           subtotal: totals.subtotal + (product ? product.price * line.qty : 0),
@@ -101,10 +127,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       { count: 0, subtotal: 0 },
     );
-  }, [lines]);
+  }, [lines, catalog]);
 
   const value: StoreValue = {
     lines,
+    catalog,
     cartOpen,
     setCartOpen,
     add,
@@ -114,6 +141,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     subtotal,
     wishlist,
     toggleWishlist,
+    refreshCatalog,
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
