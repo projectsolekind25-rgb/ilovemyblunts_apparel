@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Instagram, MessageCircle, Phone } from "lucide-react";
+import { Instagram, Lock, MessageCircle, Phone } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ const groups = [
     title: "Company",
     links: [
       { label: "About", to: "/about" },
+      { label: "Admin Dashboard", to: "/admin" },
       { label: "Privacy policy", to: "/policies/privacy" },
       { label: "Terms & conditions", to: "/policies/terms" },
     ],
@@ -132,9 +133,18 @@ export function Footer() {
           </div>
         </div>
 
-        <p className="mt-8 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-          © {new Date().getFullYear()} ILoveMyBlunts · Nationwide delivery across South Africa
-        </p>
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-border/40 pt-4">
+          <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+            © {new Date().getFullYear()} ILoveMyBlunts · Nationwide delivery across South Africa
+          </p>
+
+          <Link
+            to="/admin"
+            className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 transition-colors hover:text-foreground"
+          >
+            <Lock className="h-3 w-3" /> Admin (3838)
+          </Link>
+        </div>
       </div>
     </footer>
   );
