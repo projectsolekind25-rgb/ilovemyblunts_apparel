@@ -20,7 +20,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { products as defaultProducts, type Product } from "@/data/products";
+import { CATALOG_STORAGE_KEY, products as defaultProducts, type Product } from "@/data/products";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -33,7 +33,7 @@ export const Route = createFileRoute("/admin")({
 });
 
 const ADMIN_PIN = "3838";
-const STORAGE_KEY = "ilmb_catalog_products";
+const STORAGE_KEY = CATALOG_STORAGE_KEY;
 const AUTH_KEY = "ilmb_admin_authenticated";
 
 const CATEGORIES: Product["category"][] = ["Tracksuits", "Tees", "Polos", "Headwear"];
@@ -131,11 +131,12 @@ function AdminDashboard() {
     }
   }, []);
 
-  // Save changes to localStorage
+  // Save changes to localStorage and notify the whole store
   const saveCatalog = (updated: Product[]) => {
     setProducts(updated);
     if (typeof window !== "undefined") {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      window.dispatchEvent(new Event("ilmb_catalog_updated"));
     }
   };
 
@@ -178,59 +179,69 @@ function AdminDashboard() {
 
     try {
       setIsProcessingImage(true);
-      const dataUrl = await compressAndReadImage(file);
-      setAttachedImage(dataUrl);
-      toast.success("Photo attached successfully.");
+      const compressedDataUrl = await compressAndReadImage(file);
+      setAttachedImage(compressedDataUrl);
+      toast.success("Image attached successfully.");
     } catch {
-      toast.error("Could not process this image. Try another file or URL.");
+      toast.error("Failed to process image. Please try again.");
     } finally {
       setIsProcessingImage(false);
     }
   };
 
-  const handleClearImage = () => {
+  const removeAttachedImage = () => {
     setAttachedImage(null);
-    setFormImageUrl("");
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleCreateProduct = (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (!formName.trim()) {
-      toast.error("Please enter a product name.");
+    if (!formName.trim() || !formPrice.trim()) {
+      toast.error("Please fill in both product name and price.");
       return;
     }
-    const priceNum = parseFloat(formPrice);
+
+    const priceNum = parseFloat(formPrice.replace(/[^0-9.]/g, ""));
     if (isNaN(priceNum) || priceNum <= 0) {
       toast.error("Please enter a valid price in ZAR.");
       return;
     }
 
+    const stockNum = parseInt(formStock, 10) || 0;
     const slug = formName
       .toLowerCase()
+      .trim()
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
+      .replace(/(^-|-$)+/g, "");
 
-    const finalImage = activeImagePreview || "";
+    // Resolve final image list
+    const finalImages: string[] = [];
+    if (imageMode === "file" && attachedImage) {
+      finalImages.push(attachedImage);
+    } else if (imageMode === "url" && formImageUrl.trim()) {
+      finalImages.push(formImageUrl.trim());
+    }
 
     const newProduct: Product = {
-      id: Date.now().toString(),
-      slug: `${slug}-${Date.now().toString().slice(-4)}`,
+      id: `prod_${Date.now()}`,
+      slug: slug || `product-${Date.now()}`,
       name: formName.trim(),
-      price: Math.round(priceNum),
+      price: priceNum,
       category: formCategory,
       badge: formBadge || undefined,
-      sizes: formSizes.length > 0 ? formSizes : ["Standard"],
-      stock: parseInt(formStock, 10) || 0,
-      description: formDescription.trim() || `${formName} by ILoveMyBlunts.`,
-      images: finalImage ? [finalImage] : [],
+      sizes: formSizes.length > 0 ? formSizes : ["M"],
+      stock: stockNum,
+      description:
+        formDescription.trim() ||
+        `Crafted with premium materials. Designed in Durban for everyday comfort and presence.`,
+      images: finalImages,
       createdAt: Date.now(),
       sold: 0,
     };
 
-    saveCatalog([newProduct, ...products]);
-    toast.success(`"${formName}" added to catalog.`);
+    const updated = [newProduct, ...products];
+    saveCatalog(updated);
+    toast.success(`"${newProduct.name}" published to storefront!`);
 
     // Reset Form
     setFormName("");
@@ -239,93 +250,95 @@ function AdminDashboard() {
     setFormImageUrl("");
     setAttachedImage(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    setFormStock("20");
+    setFormBadge("");
     setIsAdding(false);
   };
 
   const handleDeleteProduct = (id: string, name: string) => {
-    if (window.confirm(`Are you sure you want to delete "${name}"?`)) {
-      const filtered = products.filter((p) => p.id !== id);
-      saveCatalog(filtered);
-      toast.success(`"${name}" removed.`);
+    if (confirm(`Are you sure you want to delete "${name}"?`)) {
+      const updated = products.filter((p) => p.id !== id);
+      saveCatalog(updated);
+      toast.info(`"${name}" removed from catalog.`);
     }
   };
 
-  const handleUpdateStock = (id: string, delta: number) => {
+  const handleStockChange = (id: string, delta: number) => {
     const updated = products.map((p) => {
       if (p.id === id) {
-        const nextStock = Math.max(0, p.stock + delta);
-        return { ...p, stock: nextStock };
+        const next = Math.max(0, p.stock + delta);
+        return { ...p, stock: next };
       }
       return p;
     });
     saveCatalog(updated);
   };
 
-  const filteredProducts = useMemo(() => {
+  const handleQuickPrice = (id: string, currentPrice: number) => {
+    const next = prompt("Enter new price in ZAR:", currentPrice.toString());
+    if (next !== null) {
+      const parsed = parseFloat(next);
+      if (!isNaN(parsed) && parsed > 0) {
+        const updated = products.map((p) => (p.id === id ? { ...p, price: parsed } : p));
+        saveCatalog(updated);
+        toast.success("Price updated.");
+      }
+    }
+  };
+
+  const filtered = useMemo(() => {
     return products.filter((p) => {
       const matchesSearch =
         p.name.toLowerCase().includes(search.toLowerCase()) ||
         p.category.toLowerCase().includes(search.toLowerCase());
-      const matchesCategory = filterCategory === "All" || p.category === filterCategory;
-      return matchesSearch && matchesCategory;
+      const matchesCat = filterCategory === "All" || p.category === filterCategory;
+      return matchesSearch && matchesCat;
     });
   }, [products, search, filterCategory]);
 
-  // 1. PIN GATE SCREEN
+  // If NOT authenticated, show PIN Lock Screen
   if (!isAuthenticated) {
     return (
-      <div className="flex min-h-[85vh] items-center justify-center px-5 pt-28">
-        <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-8 shadow-2xl">
-          <div className="text-center">
-            <div className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-border bg-background">
-              <Lock className="h-6 w-6 text-primary" />
-            </div>
-            <h1 className="display-xl mt-5 text-2xl">ILoveMyBlunts</h1>
-            <p className="mt-1 text-xs uppercase tracking-widest text-muted-foreground">
-              Admin Access
-            </p>
+      <div className="flex min-h-[85vh] items-center justify-center px-5 pt-20">
+        <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-8 shadow-xl">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Lock className="h-6 w-6" />
           </div>
+          <h1 className="display-xl mt-5 text-center text-2xl">Admin Access</h1>
+          <p className="mt-2 text-center text-xs text-muted-foreground">
+            Enter your 4-digit PIN to manage products, prices, and stock.
+          </p>
 
-          <form onSubmit={handleLogin} className="mt-8 space-y-4">
+          <form onSubmit={handleLogin} className="mt-6 space-y-4">
             <div>
-              <label
-                htmlFor="admin-pin"
-                className="block text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
-                Enter 4-Digit Passcode
-              </label>
-              <div className="relative mt-2">
-                <input
-                  id="admin-pin"
-                  type="password"
-                  maxLength={6}
-                  autoFocus
-                  value={pinInput}
-                  onChange={(e) => {
-                    setPinInput(e.target.value);
-                    setPinError(false);
-                  }}
-                  placeholder="••••"
-                  className={`h-12 w-full rounded-xl border bg-background px-4 text-center font-mono text-2xl tracking-[0.4em] outline-none transition-colors ${
-                    pinError
-                      ? "border-destructive text-destructive focus:border-destructive"
-                      : "border-border focus:border-primary"
-                  }`}
-                />
-                <KeyRound className="absolute right-4 top-3.5 h-5 w-5 text-muted-foreground opacity-40" />
-              </div>
+              <input
+                type="password"
+                maxLength={4}
+                value={pinInput}
+                onChange={(e) => {
+                  setPinInput(e.target.value);
+                  setPinError(false);
+                }}
+                placeholder="Enter PIN (3838)"
+                autoFocus
+                className={`h-12 w-full rounded-xl border bg-background px-4 text-center text-2xl tracking-[0.5em] outline-none transition-all ${
+                  pinError
+                    ? "border-destructive text-destructive focus:ring-1 focus:ring-destructive"
+                    : "border-border focus:border-primary"
+                }`}
+              />
             </div>
 
             <Button type="submit" size="lg" className="w-full">
-              Unlock Dashboard
+              <KeyRound className="mr-2 h-4 w-4" /> Unlock Dashboard
             </Button>
 
             <div className="pt-2 text-center">
               <Link
                 to="/"
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                className="text-xs uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground"
               >
-                <ArrowLeft className="h-3 w-3" /> Back to Store
+                Return to Store
               </Link>
             </div>
           </form>
@@ -334,317 +347,146 @@ function AdminDashboard() {
     );
   }
 
-  // 2. DASHBOARD VIEW
+  // Authenticated Admin View
   return (
     <div className="mx-auto max-w-[1600px] px-5 pb-24 pt-28 sm:px-8 sm:pt-36 lg:px-10">
-      {/* Top Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-8">
+      {/* Top Header */}
+      <div className="flex flex-col gap-4 border-b border-border pb-8 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <p className="eyebrow">ILoveMyBlunts Control</p>
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-              Live
+          <div className="flex items-center gap-3">
+            <p className="eyebrow text-primary">Store Control</p>
+            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-semibold text-primary">
+              PIN: 3838
             </span>
           </div>
-          <h1 className="display-xl mt-2 text-3xl sm:text-5xl">Admin Dashboard</h1>
+          <h1 className="display-xl mt-2 text-3xl sm:text-5xl">Product Management</h1>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Button asChild variant="outline" size="sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            onClick={() => setIsAdding(!isAdding)}
+            className="gap-2 shadow-md"
+            variant={isAdding ? "outline" : "default"}
+          >
+            {isAdding ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+            {isAdding ? "Close Form" : "Add New Product"}
+          </Button>
+
+          <Button variant="outline" onClick={handleLogout} className="gap-2">
+            <LogOut className="h-4 w-4" /> Lock
+          </Button>
+
+          <Button asChild variant="ghost" size="icon" aria-label="View live site">
             <Link to="/shop">
-              <Eye className="mr-2 h-4 w-4" /> View Store
+              <Eye className="h-4 w-4" />
             </Link>
           </Button>
-          <Button variant="ghost" size="sm" onClick={handleLogout} className="text-muted-foreground">
-            <LogOut className="mr-2 h-4 w-4" /> Lock
-          </Button>
-        </div>
-      </header>
-
-      {/* Stats row */}
-      <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-xl border border-border bg-surface p-5">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Total Products</p>
-          <p className="mt-2 text-3xl font-bold font-display">{products.length}</p>
-        </div>
-        <div className="rounded-xl border border-border bg-surface p-5">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Categories</p>
-          <p className="mt-2 text-3xl font-bold font-display">{CATEGORIES.length}</p>
-        </div>
-        <div className="rounded-xl border border-border bg-surface p-5">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Low Stock (&lt;5)</p>
-          <p className="mt-2 text-3xl font-bold font-display text-amber-500">
-            {products.filter((p) => p.stock < 5 && p.stock > 0).length}
-          </p>
-        </div>
-        <div className="rounded-xl border border-border bg-surface p-5">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Sold Out</p>
-          <p className="mt-2 text-3xl font-bold font-display text-destructive">
-            {products.filter((p) => p.stock === 0).length}
-          </p>
         </div>
       </div>
 
-      {/* Action / Add Product section */}
-      <div className="mt-10">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative min-w-[240px]">
-              <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Search products..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="h-10 w-full rounded-full border border-border bg-surface pl-10 pr-4 text-xs outline-none focus:border-primary"
-              />
+      {/* Add Product Drawer / Panel */}
+      {isAdding && (
+        <div className="mt-8 rounded-2xl border border-primary/30 bg-surface p-6 shadow-xl sm:p-8">
+          <div className="flex items-center justify-between border-b border-border pb-4">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-primary" />
+              <h2 className="display-xl text-xl">Create New Piece</h2>
             </div>
-
-            <select
-              value={filterCategory}
-              onChange={(e) => setFilterCategory(e.target.value)}
-              className="h-10 rounded-full border border-border bg-surface px-4 text-xs outline-none focus:border-primary"
+            <button
+              onClick={() => setIsAdding(false)}
+              className="text-muted-foreground hover:text-foreground"
             >
-              <option value="All">All Categories</option>
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+              <X className="h-5 w-5" />
+            </button>
           </div>
 
-          <Button onClick={() => setIsAdding(!isAdding)} size="sm">
-            <Plus className="mr-2 h-4 w-4" />
-            {isAdding ? "Close Form" : "Add Product"}
-          </Button>
-        </div>
-
-        {/* Add Product Collapsible Panel */}
-        {isAdding && (
-          <form
-            onSubmit={handleCreateProduct}
-            className="mt-6 rounded-2xl border border-primary/30 bg-surface p-6 sm:p-8"
-          >
-            <div className="flex items-center gap-2 border-b border-border pb-4">
-              <Sparkles className="h-5 w-5 text-primary" />
-              <h2 className="text-lg font-bold">New Product Details</h2>
-            </div>
-
-            <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <form onSubmit={handleCreateProduct} className="mt-6 grid gap-6 md:grid-cols-2">
+            {/* Left Column: Details */}
+            <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
                   Product Name *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Heavyweight Zip Tracksuit"
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
+                  placeholder="e.g. Signature Heavyweight Hoodie"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Price (ZAR) *
-                </label>
-                <input
-                  type="number"
-                  required
-                  placeholder="e.g. 1290"
-                  value={formPrice}
-                  onChange={(e) => setFormPrice(e.target.value)}
-                  className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Category *
-                </label>
-                <select
-                  value={formCategory}
-                  onChange={(e) => setFormCategory(e.target.value as Product["category"])}
-                  className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
-                >
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Initial Stock Count
-                </label>
-                <input
-                  type="number"
-                  value={formStock}
-                  onChange={(e) => setFormStock(e.target.value)}
-                  className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Badge (Optional)
-                </label>
-                <select
-                  value={formBadge}
-                  onChange={(e) => setFormBadge(e.target.value as any)}
-                  className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
-                >
-                  <option value="">No Badge</option>
-                  {BADGES.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* DUAL IMAGE UPLOAD / LINK OPTION */}
-              <div className="sm:col-span-2 lg:col-span-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Product Image (Attachment or Link)
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                    Price (ZAR) *
                   </label>
-
-                  {/* Mode Switcher: File vs URL */}
-                  <div className="flex rounded-lg border border-border bg-background p-0.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setImageMode("file")}
-                      className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
-                        imageMode === "file"
-                          ? "bg-primary text-primary-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <Camera className="h-3.5 w-3.5" /> Attach Photo
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setImageMode("url")}
-                      className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
-                        imageMode === "url"
-                          ? "bg-primary text-primary-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <LinkIcon className="h-3.5 w-3.5" /> Image Link (URL)
-                    </button>
-                  </div>
+                  <input
+                    type="number"
+                    required
+                    value={formPrice}
+                    onChange={(e) => setFormPrice(e.target.value)}
+                    placeholder="e.g. 850"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
+                  />
                 </div>
 
-                <div className="mt-3">
-                  {imageMode === "file" ? (
-                    <div>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileChange}
-                        className="hidden"
-                        id="product-file-upload"
-                      />
-
-                      {!attachedImage ? (
-                        <label
-                          htmlFor="product-file-upload"
-                          className="flex min-h-[120px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-background/50 p-6 text-center transition-colors hover:border-primary hover:bg-background"
-                        >
-                          <div className="grid h-10 w-10 place-items-center rounded-full bg-primary/10 text-primary">
-                            <Upload className="h-5 w-5" />
-                          </div>
-                          <p className="mt-2 text-xs font-semibold">
-                            {isProcessingImage
-                              ? "Processing photo..."
-                              : "Tap to select photo from device or camera"}
-                          </p>
-                          <p className="mt-1 text-[11px] text-muted-foreground">
-                            JPG, PNG, WEBP · Auto-optimized for instant mobile loading
-                          </p>
-                        </label>
-                      ) : (
-                        <div className="flex items-center gap-4 rounded-xl border border-border bg-background p-3">
-                          <img
-                            src={attachedImage}
-                            alt="Preview"
-                            className="h-16 w-16 rounded-lg border border-border object-cover"
-                          />
-                          <div className="flex-1">
-                            <p className="text-xs font-semibold text-foreground">
-                              Photo Attached & Ready
-                            </p>
-                            <p className="text-[11px] text-muted-foreground">
-                              Ready to be saved with this product
-                            </p>
-                          </div>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={handleClearImage}
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            <X className="mr-1.5 h-3.5 w-3.5" /> Remove
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div>
-                      <div className="relative">
-                        <input
-                          type="url"
-                          placeholder="Paste image link, e.g. https://images.unsplash.com/..."
-                          value={formImageUrl}
-                          onChange={(e) => setFormImageUrl(e.target.value)}
-                          className="h-11 w-full rounded-xl border border-border bg-background pl-4 pr-10 text-sm outline-none focus:border-primary"
-                        />
-                        {formImageUrl && (
-                          <button
-                            type="button"
-                            onClick={() => setFormImageUrl("")}
-                            className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-
-                      {formImageUrl.trim() && (
-                        <div className="mt-3 flex items-center gap-4 rounded-xl border border-border bg-background p-3">
-                          <img
-                            src={formImageUrl}
-                            alt="URL Preview"
-                            className="h-16 w-16 rounded-lg border border-border object-cover"
-                            onError={(e) => {
-                              (e.target as HTMLElement).style.display = "none";
-                            }}
-                          />
-                          <div className="flex-1 overflow-hidden">
-                            <p className="text-xs font-semibold text-foreground">
-                              Image Link Preview
-                            </p>
-                            <p className="truncate text-[11px] text-muted-foreground">
-                              {formImageUrl}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                <div>
+                  <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                    Stock Units
+                  </label>
+                  <input
+                    type="number"
+                    value={formStock}
+                    onChange={(e) => setFormStock(e.target.value)}
+                    placeholder="20"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
+                  />
                 </div>
               </div>
 
-              <div className="sm:col-span-2 lg:col-span-3">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                    Category
+                  </label>
+                  <select
+                    value={formCategory}
+                    onChange={(e) => setFormCategory(e.target.value as Product["category"])}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-xs uppercase tracking-[0.1em] outline-none focus:border-primary"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                    Highlight Badge
+                  </label>
+                  <select
+                    value={formBadge}
+                    onChange={(e) =>
+                      setFormBadge(e.target.value as "New" | "Best Seller" | "Low Stock" | "")
+                    }
+                    className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-xs uppercase tracking-[0.1em] outline-none focus:border-primary"
+                  >
+                    <option value="">None</option>
+                    {BADGES.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
                   Available Sizes
                 </label>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -655,10 +497,10 @@ function AdminDashboard() {
                         type="button"
                         key={size}
                         onClick={() => toggleSize(size)}
-                        className={`grid h-10 w-12 place-items-center rounded-lg border text-xs font-bold transition-colors ${
+                        className={`h-9 min-w-10 rounded-lg border px-3 text-xs font-semibold transition-all ${
                           selected
                             ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-background text-muted-foreground hover:text-foreground"
+                            : "border-border bg-background text-muted-foreground hover:border-foreground/40"
                         }`}
                       >
                         {size}
@@ -668,136 +510,285 @@ function AdminDashboard() {
                 </div>
               </div>
 
-              <div className="sm:col-span-2 lg:col-span-3">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div>
+                <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
                   Description
                 </label>
                 <textarea
                   rows={3}
-                  placeholder="Briefly describe the cut, fabric, and fit..."
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
-                  className="mt-2 w-full rounded-xl border border-border bg-background p-4 text-sm outline-none focus:border-primary"
+                  placeholder="Drop details, cut, fit and material..."
+                  className="mt-1.5 w-full rounded-xl border border-border bg-background p-3 text-sm outline-none focus:border-primary"
                 />
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end gap-3 border-t border-border pt-4">
-              <Button type="button" variant="outline" size="sm" onClick={() => setIsAdding(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" size="sm">
-                Save & Publish
-              </Button>
-            </div>
-          </form>
-        )}
-      </div>
+            {/* Right Column: Dual Image Selector (Attach File or Link URL) */}
+            <div className="flex flex-col justify-between space-y-4">
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                    Product Image
+                  </label>
+                  {/* Mode Toggle Switch */}
+                  <div className="flex rounded-lg border border-border bg-background p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setImageMode("file")}
+                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider transition-colors ${
+                        imageMode === "file"
+                          ? "bg-primary text-primary-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <Camera className="h-3 w-3" /> Attach File
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setImageMode("url")}
+                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider transition-colors ${
+                        imageMode === "url"
+                          ? "bg-primary text-primary-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <LinkIcon className="h-3 w-3" /> Image Link
+                    </button>
+                  </div>
+                </div>
 
-      {/* Product List */}
-      <div className="mt-8 overflow-hidden rounded-2xl border border-border bg-surface">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-background/50 text-[11px] uppercase tracking-wider text-muted-foreground">
-              <tr>
-                <th className="py-4 pl-6 pr-4">Product</th>
-                <th className="px-4 py-4">Category</th>
-                <th className="px-4 py-4">Price</th>
-                <th className="px-4 py-4">Stock</th>
-                <th className="px-4 py-4">Sizes</th>
-                <th className="py-4 pl-4 pr-6 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {filteredProducts.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-muted-foreground">
-                    No products found.
-                  </td>
-                </tr>
-              ) : (
-                filteredProducts.map((p) => (
-                  <tr key={p.id} className="transition-colors hover:bg-background/40">
-                    <td className="py-4 pl-6 pr-4">
-                      <div className="flex items-center gap-3">
-                        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-border bg-background overflow-hidden">
-                          {p.images && p.images[0] ? (
-                            <img
-                              src={p.images[0]}
-                              alt={p.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <Package className="h-5 w-5 text-muted-foreground" />
-                          )}
-                        </div>
-                        <div>
-                          <p className="font-semibold">{p.name}</p>
-                          <div className="mt-0.5 flex items-center gap-2">
-                            {p.badge && (
-                              <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                                {p.badge}
-                              </span>
-                            )}
-                            <span className="text-[11px] text-muted-foreground">/{p.slug}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </td>
+                {/* File Attachment Input Option */}
+                {imageMode === "file" && (
+                  <div className="mt-2 space-y-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileChange}
+                      className="hidden"
+                      id="product-photo-upload"
+                    />
+                    <label
+                      htmlFor="product-photo-upload"
+                      className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-background p-4 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+                    >
+                      <Upload className="h-4 w-4" />
+                      {isProcessingImage
+                        ? "Optimizing photo..."
+                        : attachedImage
+                        ? "Replace attached photo"
+                        : "Upload photo from device / camera"}
+                    </label>
+                  </div>
+                )}
 
-                    <td className="px-4 py-4 text-xs">{p.category}</td>
+                {/* Direct Image URL Option */}
+                {imageMode === "url" && (
+                  <div className="mt-2">
+                    <input
+                      type="url"
+                      value={formImageUrl}
+                      onChange={(e) => setFormImageUrl(e.target.value)}
+                      placeholder="https://images.unsplash.com/... or public image link"
+                      className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
+                    />
+                  </div>
+                )}
 
-                    <td className="px-4 py-4 font-mono font-semibold">R {p.price}</td>
-
-                    <td className="px-4 py-4">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateStock(p.id, -1)}
-                          className="grid h-6 w-6 place-items-center rounded border border-border text-xs transition-colors hover:bg-background"
-                        >
-                          -
-                        </button>
-                        <span
-                          className={`font-mono font-bold text-xs ${
-                            p.stock === 0
-                              ? "text-destructive"
-                              : p.stock < 5
-                              ? "text-amber-500"
-                              : "text-foreground"
-                          }`}
-                        >
-                          {p.stock}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateStock(p.id, 1)}
-                          className="grid h-6 w-6 place-items-center rounded border border-border text-xs transition-colors hover:bg-background"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-4 text-xs text-muted-foreground">
-                      {p.sizes.join(", ")}
-                    </td>
-
-                    <td className="py-4 pl-4 pr-6 text-right">
+                {/* Live Image Preview */}
+                <div className="mt-4 flex aspect-[4/3] w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-background text-muted-foreground">
+                  {activeImagePreview ? (
+                    <div className="relative h-full w-full">
+                      <img
+                        src={activeImagePreview}
+                        alt="Product preview"
+                        className="h-full w-full object-cover"
+                        onError={() => toast.error("Could not load image from link.")}
+                      />
                       <button
                         type="button"
-                        onClick={() => handleDeleteProduct(p.id, p.name)}
-                        className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                        title="Delete product"
+                        onClick={() => {
+                          if (imageMode === "file") removeAttachedImage();
+                          else setFormImageUrl("");
+                        }}
+                        className="absolute right-2 top-2 rounded-full bg-background/90 p-1.5 text-foreground shadow-md backdrop-blur hover:bg-destructive hover:text-destructive-foreground"
+                        aria-label="Remove image"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-2 p-6 text-center">
+                      <ImageIcon className="h-8 w-8 stroke-1 text-muted-foreground/60" />
+                      <p className="text-xs">No image attached yet</p>
+                      <p className="text-[10px] text-muted-foreground/80">
+                        {imageMode === "file"
+                          ? "Select a photo from your gallery or camera"
+                          : "Paste an image URL from the web"}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-4">
+                <Button type="button" variant="outline" onClick={() => setIsAdding(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="lg" className="gap-2">
+                  <Check className="h-4 w-4" /> Save & Publish
+                </Button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Catalog Filters & Search */}
+      <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative max-w-sm flex-1">
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="Search products by name..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-10 w-full rounded-full border border-border bg-background pl-10 pr-4 text-xs outline-none focus:border-primary"
+          />
+        </div>
+
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {["All", ...CATEGORIES].map((category) => (
+            <button
+              key={category}
+              onClick={() => setFilterCategory(category)}
+              className={`h-8 shrink-0 rounded-full border px-3 text-[10px] font-semibold uppercase tracking-wider transition-colors ${
+                filterCategory === category
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-background text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Product List Table / Grid */}
+      <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-surface">
+        <div className="border-b border-border bg-muted/20 px-6 py-3.5">
+          <div className="grid grid-cols-[auto_1fr_auto] items-center gap-4 text-[10px] uppercase tracking-[0.14em] text-muted-foreground sm:grid-cols-[auto_2fr_1fr_1fr_auto]">
+            <span>Photo</span>
+            <span>Product</span>
+            <span className="hidden sm:inline">Price</span>
+            <span className="hidden sm:inline">Stock</span>
+            <span className="text-right">Actions</span>
+          </div>
+        </div>
+
+        <div className="divide-y divide-border">
+          {filtered.map((item) => {
+            const hasImage = item.images && item.images.length > 0 && Boolean(item.images[0]);
+            return (
+              <div
+                key={item.id}
+                className="grid grid-cols-[auto_1fr_auto] items-center gap-4 p-4 transition-colors hover:bg-muted/10 sm:grid-cols-[auto_2fr_1fr_1fr_auto] sm:p-6"
+              >
+                {/* Thumbnail */}
+                <div className="h-14 w-14 overflow-hidden rounded-xl border border-border bg-background sm:h-16 sm:w-16">
+                  {hasImage ? (
+                    <img
+                      src={item.images[0]}
+                      alt={item.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-muted-foreground/40">
+                      <Package className="h-6 w-6" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Name, Category & Badge */}
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold">{item.name}</h3>
+                    {item.badge && (
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary">
+                        {item.badge}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {item.category} · Sizes: {item.sizes.join(", ")}
+                  </p>
+                  <p className="mt-1 block text-xs font-semibold sm:hidden">R {item.price}</p>
+                </div>
+
+                {/* Price (ZAR) */}
+                <div className="hidden sm:block">
+                  <button
+                    onClick={() => handleQuickPrice(item.id, item.price)}
+                    className="group flex items-center gap-1.5 text-sm font-semibold hover:text-primary"
+                    title="Click to edit price"
+                  >
+                    <span>R {item.price}</span>
+                    <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100">
+                      Edit
+                    </span>
+                  </button>
+                </div>
+
+                {/* Stock Controls */}
+                <div className="hidden items-center gap-2 sm:flex">
+                  <button
+                    onClick={() => handleStockChange(item.id, -1)}
+                    disabled={item.stock <= 0}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-border hover:bg-background disabled:opacity-40"
+                  >
+                    -
+                  </button>
+                  <span
+                    className={`min-w-8 text-center text-xs font-semibold ${
+                      item.stock === 0 ? "text-destructive" : ""
+                    }`}
+                  >
+                    {item.stock}
+                  </span>
+                  <button
+                    onClick={() => handleStockChange(item.id, 1)}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-border hover:bg-background"
+                  >
+                    +
+                  </button>
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center justify-end gap-2">
+                  <Button asChild size="sm" variant="ghost" className="h-8 px-2 text-xs">
+                    <Link to="/product/$slug" params={{ slug: item.slug }}>
+                      <Eye className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleDeleteProduct(item.id, item.name)}
+                    className="h-8 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+
+          {filtered.length === 0 && (
+            <div className="py-16 text-center text-sm text-muted-foreground">
+              No products found matching your filter.
+            </div>
+          )}
         </div>
       </div>
     </div>
