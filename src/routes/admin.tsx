@@ -1,9 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  Camera,
   Check,
   Eye,
+  Image as ImageIcon,
   KeyRound,
+  Link as LinkIcon,
   Lock,
   LogOut,
   Package,
@@ -11,8 +14,10 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Upload,
+  X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { products as defaultProducts, type Product } from "@/data/products";
@@ -35,6 +40,49 @@ const CATEGORIES: Product["category"][] = ["Tracksuits", "Tees", "Polos", "Headw
 const ALL_SIZES = ["S", "M", "L", "XL", "2XL"];
 const BADGES: ("New" | "Best Seller" | "Low Stock")[] = ["New", "Best Seller", "Low Stock"];
 
+/**
+ * Resizes large device/camera photos so they don't exceed browser storage quotas
+ */
+function compressAndReadImage(file: File, maxWidth = 1200, quality = 0.82): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        let width = img.width;
+        let height = img.height;
+
+        if (width > height) {
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+        } else {
+          if (height > maxWidth) {
+            width = Math.round((width * maxWidth) / height);
+            height = maxWidth;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(e.target?.result as string);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 function AdminDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState("");
@@ -53,7 +101,16 @@ function AdminDashboard() {
   const [formSizes, setFormSizes] = useState<string[]>(["M", "L", "XL"]);
   const [formStock, setFormStock] = useState("20");
   const [formDescription, setFormDescription] = useState("");
+
+  // Dual Image State: File Attachment vs Link URL
+  const [imageMode, setImageMode] = useState<"file" | "url">("file");
   const [formImageUrl, setFormImageUrl] = useState("");
+  const [attachedImage, setAttachedImage] = useState<string | null>(null);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Active preview is either the attached file data or the pasted URL
+  const activeImagePreview = imageMode === "file" ? attachedImage : formImageUrl.trim();
 
   // Check auth & load products on mount
   useEffect(() => {
@@ -109,6 +166,34 @@ function AdminDashboard() {
     );
   };
 
+  // Handle local file selection
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file (PNG, JPG, WEBP).");
+      return;
+    }
+
+    try {
+      setIsProcessingImage(true);
+      const dataUrl = await compressAndReadImage(file);
+      setAttachedImage(dataUrl);
+      toast.success("Photo attached successfully.");
+    } catch {
+      toast.error("Could not process this image. Try another file or URL.");
+    } finally {
+      setIsProcessingImage(false);
+    }
+  };
+
+  const handleClearImage = () => {
+    setAttachedImage(null);
+    setFormImageUrl("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
   const handleCreateProduct = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -127,6 +212,8 @@ function AdminDashboard() {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "");
 
+    const finalImage = activeImagePreview || "";
+
     const newProduct: Product = {
       id: Date.now().toString(),
       slug: `${slug}-${Date.now().toString().slice(-4)}`,
@@ -137,7 +224,7 @@ function AdminDashboard() {
       sizes: formSizes.length > 0 ? formSizes : ["Standard"],
       stock: parseInt(formStock, 10) || 0,
       description: formDescription.trim() || `${formName} by ILoveMyBlunts.`,
-      images: formImageUrl.trim() ? [formImageUrl.trim()] : [],
+      images: finalImage ? [finalImage] : [],
       createdAt: Date.now(),
       sold: 0,
     };
@@ -150,6 +237,8 @@ function AdminDashboard() {
     setFormPrice("");
     setFormDescription("");
     setFormImageUrl("");
+    setAttachedImage(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
     setIsAdding(false);
   };
 
@@ -418,17 +507,140 @@ function AdminDashboard() {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Image URL (Optional)
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://..."
-                  value={formImageUrl}
-                  onChange={(e) => setFormImageUrl(e.target.value)}
-                  className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
-                />
+              {/* DUAL IMAGE UPLOAD / LINK OPTION */}
+              <div className="sm:col-span-2 lg:col-span-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Product Image (Attachment or Link)
+                  </label>
+
+                  {/* Mode Switcher: File vs URL */}
+                  <div className="flex rounded-lg border border-border bg-background p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setImageMode("file")}
+                      className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
+                        imageMode === "file"
+                          ? "bg-primary text-primary-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <Camera className="h-3.5 w-3.5" /> Attach Photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setImageMode("url")}
+                      className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
+                        imageMode === "url"
+                          ? "bg-primary text-primary-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <LinkIcon className="h-3.5 w-3.5" /> Image Link (URL)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-3">
+                  {imageMode === "file" ? (
+                    <div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleFileChange}
+                        className="hidden"
+                        id="product-file-upload"
+                      />
+
+                      {!attachedImage ? (
+                        <label
+                          htmlFor="product-file-upload"
+                          className="flex min-h-[120px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-background/50 p-6 text-center transition-colors hover:border-primary hover:bg-background"
+                        >
+                          <div className="grid h-10 w-10 place-items-center rounded-full bg-primary/10 text-primary">
+                            <Upload className="h-5 w-5" />
+                          </div>
+                          <p className="mt-2 text-xs font-semibold">
+                            {isProcessingImage
+                              ? "Processing photo..."
+                              : "Tap to select photo from device or camera"}
+                          </p>
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            JPG, PNG, WEBP · Auto-optimized for instant mobile loading
+                          </p>
+                        </label>
+                      ) : (
+                        <div className="flex items-center gap-4 rounded-xl border border-border bg-background p-3">
+                          <img
+                            src={attachedImage}
+                            alt="Preview"
+                            className="h-16 w-16 rounded-lg border border-border object-cover"
+                          />
+                          <div className="flex-1">
+                            <p className="text-xs font-semibold text-foreground">
+                              Photo Attached & Ready
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Ready to be saved with this product
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleClearImage}
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <X className="mr-1.5 h-3.5 w-3.5" /> Remove
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="relative">
+                        <input
+                          type="url"
+                          placeholder="Paste image link, e.g. https://images.unsplash.com/..."
+                          value={formImageUrl}
+                          onChange={(e) => setFormImageUrl(e.target.value)}
+                          className="h-11 w-full rounded-xl border border-border bg-background pl-4 pr-10 text-sm outline-none focus:border-primary"
+                        />
+                        {formImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setFormImageUrl("")}
+                            className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      {formImageUrl.trim() && (
+                        <div className="mt-3 flex items-center gap-4 rounded-xl border border-border bg-background p-3">
+                          <img
+                            src={formImageUrl}
+                            alt="URL Preview"
+                            className="h-16 w-16 rounded-lg border border-border object-cover"
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = "none";
+                            }}
+                          />
+                          <div className="flex-1 overflow-hidden">
+                            <p className="text-xs font-semibold text-foreground">
+                              Image Link Preview
+                            </p>
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {formImageUrl}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="sm:col-span-2 lg:col-span-3">
@@ -591,3 +803,4 @@ function AdminDashboard() {
     </div>
   );
 }
+
