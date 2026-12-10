@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Reveal } from "@/components/site/Reveal";
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,8 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { catalog } = useStore();
-  const heroImage = "/hero.webp";
+  const heroImage = `${import.meta.env.BASE_URL}hero.webp`;
+  const videoSource = `${import.meta.env.BASE_URL}video.mp4`;
 
   // Items with "New" badge or recent creations
   const newArrivals = catalog.filter((p) => p.badge === "New" || p.createdAt >= 4);
@@ -46,7 +47,7 @@ function Index() {
   return (
     <div className="space-y-16 pb-24 sm:space-y-24 sm:pb-32">
       {/* Hero section: stretches full height down the screen */}
-      <section className="relative flex h-[100svh] min-h-[100svh] flex-col justify-end overflow-hidden bg-hero">
+      <section className="relative flex h-[100svh] min-h-[100svh] flex-col justify-end overflow-hidden bg-hero text-white">
         <img
           src={heroImage}
           alt="ILoveMyBlunts campaign hero"
@@ -58,10 +59,10 @@ function Index() {
 
         <div className="relative mx-auto w-full max-w-7xl px-4 pb-12 sm:px-6 sm:pb-16 lg:px-8 lg:pb-20">
           <div className="max-w-2xl">
-            <p className="eyebrow text-muted-foreground">
+            <p className="eyebrow text-white/70">
               Durban, South Africa · Autumn/Winter Drop
             </p>
-            <p className="mt-3 text-sm text-foreground/80 sm:text-base">
+            <p className="mt-3 text-sm text-white/90 sm:text-base">
               Heavyweight cotton, architectural silhouettes, zero compromise. Built for those who
               live with intention.
             </p>
@@ -71,7 +72,7 @@ function Index() {
                   Shop Drop <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
-              <Button asChild variant="outline" size="lg" className="border-border/60 bg-surface/40 backdrop-blur">
+              <Button asChild variant="outline" size="lg" className="border-white/20 bg-white/10 text-white backdrop-blur hover:bg-white/20">
                 <Link to="/collections">View Collections</Link>
               </Button>
             </div>
@@ -132,7 +133,7 @@ function Index() {
             playsInline
             className="h-[460px] w-full object-cover sm:h-[540px] lg:h-[620px]"
           >
-            <source src="/video.mp4" type="video/mp4" />
+            <source src={videoSource} type="video/mp4" />
           </video>
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
           <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-10 lg:p-16">
@@ -237,5 +238,6 @@ function Section({
     </section>
   );
 }
+
 
 
