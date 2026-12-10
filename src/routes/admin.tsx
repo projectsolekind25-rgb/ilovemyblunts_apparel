@@ -14,7 +14,9 @@ import {
   Lock,
   LogOut,
   Package,
+  Pencil,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Star,
@@ -48,12 +50,17 @@ const STORAGE_KEY = CATALOG_STORAGE_KEY;
 const AUTH_KEY = "ilmb_admin_authenticated";
 
 const ALL_SIZES = ["S", "M", "L", "XL", "2XL", "One Size"];
-const BADGES: ("New" | "Best Seller" | "Low Stock")[] = ["New", "Best Seller", "Low Stock"];
+const BADGES: ("New" | "Best Seller" | "Low Stock")[] = [
+  "New",
+  "Best Seller",
+  "Low Stock",
+];
 
-/**
- * Resizes large device/camera photos so they don't exceed browser storage quotas
- */
-function compressAndReadImage(file: File, maxWidth = 1200, quality = 0.82): Promise<string> {
+function compressAndReadImage(
+  file: File,
+  maxWidth = 1200,
+  quality = 0.82,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -102,19 +109,23 @@ function AdminDashboard() {
   const [search, setSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("All");
 
-  // Form State for Adding Product
-  const [isAdding, setIsAdding] = useState(false);
+  // Form Panel State (Adding or Editing)
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+
   const [formName, setFormName] = useState("");
   const [formPrice, setFormPrice] = useState("");
+  const [formStock, setFormStock] = useState("20");
 
-  // Category State (Select existing OR type custom)
+  // Category State
   const [categoryMode, setCategoryMode] = useState<"select" | "custom">("select");
   const [formCategory, setFormCategory] = useState<string>("Tracksuits");
   const [customCategory, setCustomCategory] = useState<string>("");
 
-  const [formBadge, setFormBadge] = useState<"New" | "Best Seller" | "Low Stock" | "">("");
+  const [formBadge, setFormBadge] = useState<
+    "New" | "Best Seller" | "Low Stock" | ""
+  >("");
   const [formSizes, setFormSizes] = useState<string[]>(["M", "L", "XL"]);
-  const [formStock, setFormStock] = useState("20");
   const [formDescription, setFormDescription] = useState("");
 
   // Multi-Image State
@@ -122,9 +133,10 @@ function AdminDashboard() {
   const [imageInputMode, setImageInputMode] = useState<"file" | "url">("file");
   const [urlInput, setUrlInput] = useState("");
   const [isProcessingImages, setIsProcessingImages] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Compute all available categories from defaults + existing items
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+
   const availableCategories = useMemo(() => {
     const set = new Set<string>(DEFAULT_CATEGORIES);
     products.forEach((p) => {
@@ -135,7 +147,6 @@ function AdminDashboard() {
     return Array.from(set);
   }, [products]);
 
-  // Check auth & load products on mount
   useEffect(() => {
     if (typeof window !== "undefined") {
       const auth = sessionStorage.getItem(AUTH_KEY);
@@ -154,7 +165,6 @@ function AdminDashboard() {
     }
   }, []);
 
-  // Save changes to localStorage and notify the whole store
   const saveCatalog = (updated: Product[]) => {
     setProducts(updated);
     if (typeof window !== "undefined") {
@@ -190,53 +200,102 @@ function AdminDashboard() {
     );
   };
 
-  // Handle local file selection (supports multiple files at once)
+  const selectAllSizes = () => setFormSizes([...ALL_SIZES]);
+  const clearSizes = () => setFormSizes([]);
+
+  const resetForm = () => {
+    setEditingProduct(null);
+    setFormName("");
+    setFormPrice("");
+    setFormStock("20");
+    setCategoryMode("select");
+    setFormCategory("Tracksuits");
+    setCustomCategory("");
+    setFormBadge("");
+    setFormSizes(["M", "L", "XL"]);
+    setFormDescription("");
+    setFormImages([]);
+    setUrlInput("");
+    setIsFormOpen(false);
+  };
+
+  const handleStartAdd = () => {
+    resetForm();
+    setIsFormOpen(true);
+    setTimeout(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 100);
+  };
+
+  const handleStartEdit = (product: Product) => {
+    setEditingProduct(product);
+    setFormName(product.name);
+    setFormPrice(String(product.price));
+    setFormStock(String(product.stock));
+
+    if (DEFAULT_CATEGORIES.includes(product.category as (typeof DEFAULT_CATEGORIES)[number])) {
+      setCategoryMode("select");
+      setFormCategory(product.category);
+      setCustomCategory("");
+    } else {
+      setCategoryMode("custom");
+      setCustomCategory(product.category);
+      setFormCategory(DEFAULT_CATEGORIES[0] ?? "Tracksuits");
+    }
+
+    setFormBadge(product.badge ?? "");
+    setFormSizes(product.sizes ?? []);
+    setFormDescription(product.description ?? "");
+    setFormImages(product.images ? [...product.images] : []);
+    setIsFormOpen(true);
+
+    setTimeout(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 100);
+  };
+
   const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
     setIsProcessingImages(true);
-    const validFiles = Array.from(files).filter((file) => file.type.startsWith("image/"));
-
-    if (validFiles.length === 0) {
-      toast.error("Please select valid image files (JPG, PNG, WEBP).");
-      setIsProcessingImages(false);
-      return;
-    }
+    const validFiles = Array.from(files).filter((file) =>
+      file.type.startsWith("image/"),
+    );
 
     try {
-      const compressedList = await Promise.all(
-        validFiles.map((file) => compressAndReadImage(file)),
+      const compressedResults = await Promise.all(
+        validFiles.map((file) => compressAndReadImage(file, 1200, 0.82)),
       );
-      setFormImages((prev) => [...prev, ...compressedList]);
-      toast.success(`Added ${compressedList.length} image${compressedList.length > 1 ? "s" : ""}.`);
+
+      setFormImages((prev) => [...prev, ...compressedResults]);
+      toast.success(
+        `Added ${compressedResults.length} photo${compressedResults.length !== 1 ? "s" : ""}.`,
+      );
     } catch {
-      toast.error("Error optimizing one or more photos. Please try again.");
+      toast.error("Failed to process some photos. Please try again.");
     } finally {
       setIsProcessingImages(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
-  // Add an image from direct URL
-  const handleAddUrlImage = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const trimmed = urlInput.trim();
-    if (!trimmed) {
-      toast.error("Please enter a valid image link.");
-      return;
+  const handleAddUrlImage = () => {
+    if (!urlInput.trim()) return;
+    try {
+      new URL(urlInput.trim());
+      setFormImages((prev) => [...prev, urlInput.trim()]);
+      setUrlInput("");
+      toast.success("Image link added.");
+    } catch {
+      toast.error("Please enter a valid image URL starting with http:// or https://");
     }
-    setFormImages((prev) => [...prev, trimmed]);
-    setUrlInput("");
-    toast.success("Image link added.");
   };
 
-  // Remove a specific image
-  const removeImage = (indexToRemove: number) => {
-    setFormImages((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  const removeImage = (index: number) => {
+    setFormImages((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Set an image as the cover (moves it to index 0)
   const makeCoverImage = (index: number) => {
     if (index === 0) return;
     setFormImages((prev) => {
@@ -245,10 +304,9 @@ function AdminDashboard() {
       if (chosen) copy.unshift(chosen);
       return copy;
     });
-    toast.success("Cover image updated.");
+    toast.success("Cover photo updated.");
   };
 
-  // Move an image position left/right
   const moveImage = (index: number, direction: -1 | 1) => {
     const target = index + direction;
     if (target < 0 || target >= formImages.length) return;
@@ -264,7 +322,7 @@ function AdminDashboard() {
     });
   };
 
-  const handleCreateProduct = (e: React.FormEvent) => {
+  const handleSaveProduct = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName.trim() || !formPrice.trim()) {
       toast.error("Please fill in both product name and price.");
@@ -277,11 +335,8 @@ function AdminDashboard() {
       return;
     }
 
-    // Determine final category
     const finalCategory =
-      categoryMode === "custom"
-        ? customCategory.trim()
-        : formCategory.trim();
+      categoryMode === "custom" ? customCategory.trim() : formCategory.trim();
 
     if (!finalCategory) {
       toast.error("Please select or enter a category.");
@@ -289,169 +344,249 @@ function AdminDashboard() {
     }
 
     const stockNum = parseInt(formStock, 10) || 0;
-    const slug = formName
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)+/g, "");
+    const slug =
+      editingProduct?.slug ||
+      formName
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)+/g, "");
 
-    const newProduct: Product = {
-      id: `prod_${Date.now()}`,
-      slug: slug || `product-${Date.now()}`,
-      name: formName.trim(),
-      price: priceNum,
-      category: finalCategory,
-      ...(formBadge ? { badge: formBadge } : {}),
-      sizes: formSizes.length > 0 ? formSizes : ["M"],
-      stock: stockNum,
-      description:
-        formDescription.trim() ||
-        `Crafted with premium materials. Designed in Durban for everyday comfort and presence.`,
-      images: formImages,
-      createdAt: Date.now(),
-      sold: 0,
-    };
+    if (editingProduct) {
+      // Edit existing product
+      const updatedList = products.map((item) => {
+        if (item.id !== editingProduct.id) return item;
+        return {
+          ...item,
+          name: formName.trim(),
+          price: priceNum,
+          category: finalCategory,
+          ...(formBadge ? { badge: formBadge } : {}),
+          sizes: formSizes.length > 0 ? formSizes : ["One Size"],
+          stock: stockNum,
+          description:
+            formDescription.trim() ||
+            `Crafted with premium materials. Designed in Durban for everyday comfort and presence.`,
+          images: formImages,
+        };
+      });
 
-    const updated = [newProduct, ...products];
-    saveCatalog(updated);
-    toast.success(`"${newProduct.name}" published to storefront!`);
+      saveCatalog(updatedList);
+      toast.success(`"${formName.trim()}" updated successfully!`);
+      resetForm();
+    } else {
+      // Create new product
+      const newProduct: Product = {
+        id: `prod_${Date.now()}`,
+        slug: slug || `product-${Date.now()}`,
+        name: formName.trim(),
+        price: priceNum,
+        category: finalCategory,
+        ...(formBadge ? { badge: formBadge } : {}),
+        sizes: formSizes.length > 0 ? formSizes : ["M"],
+        stock: stockNum,
+        description:
+          formDescription.trim() ||
+          `Crafted with premium materials. Designed in Durban for everyday comfort and presence.`,
+        images: formImages,
+        createdAt: Date.now(),
+        sold: 0,
+      };
 
-    // Reset Form
-    setFormName("");
-    setFormPrice("");
-    setFormDescription("");
-    setFormImages([]);
-    setUrlInput("");
-    setCustomCategory("");
-    setCategoryMode("select");
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    setFormStock("20");
-    setFormBadge("");
-    setIsAdding(false);
+      saveCatalog([newProduct, ...products]);
+      toast.success(`"${newProduct.name}" published to storefront!`);
+      resetForm();
+    }
   };
 
   const handleDeleteProduct = (id: string, name: string) => {
-    if (confirm(`Are you sure you want to delete "${name}"?`)) {
+    if (window.confirm(`Are you sure you want to delete "${name}" from the store?`)) {
       const updated = products.filter((p) => p.id !== id);
       saveCatalog(updated);
-      toast.info(`"${name}" removed from catalog.`);
+      if (editingProduct?.id === id) resetForm();
+      toast.success(`"${name}" removed.`);
     }
   };
 
   const handleStockChange = (id: string, delta: number) => {
     const updated = products.map((p) => {
       if (p.id === id) {
-        const next = Math.max(0, p.stock + delta);
-        return { ...p, stock: next };
+        const nextStock = Math.max(0, p.stock + delta);
+        return { ...p, stock: nextStock };
       }
       return p;
     });
     saveCatalog(updated);
   };
 
-  const handleQuickPrice = (id: string, currentPrice: number) => {
-    const next = prompt("Enter new price in ZAR:", currentPrice.toString());
-    if (next !== null) {
-      const parsed = parseFloat(next);
-      if (!isNaN(parsed) && parsed > 0) {
-        const updated = products.map((p) => (p.id === id ? { ...p, price: parsed } : p));
-        saveCatalog(updated);
-        toast.success("Price updated.");
+  // Quick inline badge switcher directly on the table row
+  const cycleBadge = (id: string, currentBadge?: "New" | "Best Seller" | "Low Stock") => {
+    const sequence: ("" | "Best Seller" | "New" | "Low Stock")[] = [
+      "",
+      "Best Seller",
+      "New",
+      "Low Stock",
+    ];
+    const currentIndex = sequence.indexOf(currentBadge ?? "");
+    const nextIndex = (currentIndex + 1) % sequence.length;
+    const nextBadge = sequence[nextIndex];
+
+    const updated = products.map((p) => {
+      if (p.id === id) {
+        const nextProduct = { ...p };
+        if (nextBadge) {
+          nextProduct.badge = nextBadge;
+        } else {
+          delete nextProduct.badge;
+        }
+        return nextProduct;
       }
+      return p;
+    });
+
+    saveCatalog(updated);
+    toast.success(nextBadge ? `Badge set to "${nextBadge}"` : "Badge cleared");
+  };
+
+  const handleQuickPrice = (id: string, currentPrice: number) => {
+    const input = window.prompt("Enter new price in ZAR (R):", String(currentPrice));
+    if (input === null) return;
+    const val = parseFloat(input.replace(/[^0-9.]/g, ""));
+    if (isNaN(val) || val <= 0) {
+      toast.error("Invalid price entered.");
+      return;
+    }
+    const updated = products.map((p) => (p.id === id ? { ...p, price: val } : p));
+    saveCatalog(updated);
+    toast.success(`Price updated to R ${val}.`);
+  };
+
+  const handleResetCatalog = () => {
+    if (
+      window.confirm(
+        "Reset catalog back to initial default items? Your custom added products will be cleared.",
+      )
+    ) {
+      saveCatalog(defaultProducts);
+      resetForm();
+      toast.info("Catalog reset to defaults.");
     }
   };
 
   const filtered = useMemo(() => {
     return products.filter((p) => {
-      const matchesSearch =
+      const matchSearch =
         p.name.toLowerCase().includes(search.toLowerCase()) ||
         p.category.toLowerCase().includes(search.toLowerCase());
-      const matchesCat = filterCategory === "All" || p.category === filterCategory;
-      return matchesSearch && matchesCat;
+      const matchCategory =
+        filterCategory === "All" || p.category === filterCategory;
+      return matchSearch && matchCategory;
     });
   }, [products, search, filterCategory]);
 
-  // If NOT authenticated, show PIN Lock Screen
+  const stats = useMemo(() => {
+    const total = products.length;
+    const outOfStock = products.filter((p) => p.stock === 0).length;
+    const lowStock = products.filter((p) => p.stock > 0 && p.stock <= 5).length;
+    const bestSellersCount = products.filter((p) => p.badge === "Best Seller").length;
+    return { total, outOfStock, lowStock, bestSellersCount };
+  }, [products]);
+
+  // PIN Gate
   if (!isAuthenticated) {
     return (
-      <div className="flex min-h-[85vh] items-center justify-center px-5 pt-20">
-        <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-8 shadow-xl">
+      <div className="flex min-h-[75vh] flex-col items-center justify-center px-4 py-16">
+        <div className="w-full max-w-sm rounded-3xl border border-border bg-surface p-8 shadow-2xl">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
             <Lock className="h-6 w-6" />
           </div>
-          <h1 className="display-xl mt-5 text-center text-2xl">Admin Access</h1>
-          <p className="mt-2 text-center text-xs text-muted-foreground">
-            Enter your 4-digit PIN to manage products, prices, and stock.
+          <h1 className="mt-4 text-center text-xl font-bold tracking-tight">
+            ILoveMyBlunts Admin
+          </h1>
+          <p className="mt-1 text-center text-xs text-muted-foreground">
+            Enter your 4-digit PIN to manage drops, prices, photos & categories.
           </p>
 
           <form onSubmit={handleLogin} className="mt-6 space-y-4">
             <div>
               <input
                 type="password"
-                maxLength={4}
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={8}
                 value={pinInput}
                 onChange={(e) => {
                   setPinInput(e.target.value);
                   setPinError(false);
                 }}
                 placeholder="Enter PIN (3838)"
-                autoFocus
-                className={`h-12 w-full rounded-xl border bg-background px-4 text-center text-2xl tracking-[0.5em] outline-none transition-all ${
+                className={`h-12 w-full rounded-xl border bg-background px-4 text-center text-lg tracking-[0.3em] font-bold outline-none transition-colors ${
                   pinError
-                    ? "border-destructive text-destructive focus:ring-1 focus:ring-destructive"
-                    : "border-border focus:border-primary"
+                    ? "border-destructive text-destructive focus:border-destructive"
+                    : "border-border text-foreground focus:border-primary"
                 }`}
+                autoFocus
               />
             </div>
-
-            <Button type="submit" size="lg" className="w-full">
-              <KeyRound className="mr-2 h-4 w-4" /> Unlock Dashboard
+            <Button type="submit" className="w-full h-11 uppercase tracking-wider font-semibold">
+              Unlock Dashboard
             </Button>
-
-            <div className="pt-2 text-center">
-              <Link
-                to="/"
-                className="text-xs uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground"
-              >
-                Return to Store
-              </Link>
-            </div>
           </form>
+
+          <div className="mt-6 text-center">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="h-3 w-3" /> Back to storefront
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
-  // Authenticated Admin View
   return (
-    <div className="mx-auto max-w-[1600px] px-5 pb-24 pt-28 sm:px-8 sm:pt-36 lg:px-10">
-      {/* Top Header */}
-      <div className="flex flex-col gap-4 border-b border-border pb-8 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      {/* Header Bar */}
+      <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-3">
-            <p className="eyebrow text-primary">Store Control</p>
-            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-semibold text-primary">
-              PIN: 3838
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+            <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
+              Management Suite
             </span>
           </div>
-          <h1 className="display-xl mt-2 text-3xl sm:text-5xl">Product Management</h1>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+            Admin Dashboard
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            Real-time catalog control · Add new drops, edit prices, toggle Best Sellers & sizes.
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
-            onClick={() => setIsAdding(!isAdding)}
-            className="gap-2 shadow-md"
-            variant={isAdding ? "outline" : "default"}
+            onClick={handleStartAdd}
+            className="gap-2 bg-primary text-primary-foreground shadow-sm"
           >
-            {isAdding ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {isAdding ? "Close Form" : "Add New Product"}
+            <Plus className="h-4 w-4" /> Add Product
+          </Button>
+
+          <Button
+            variant="outline"
+            onClick={handleResetCatalog}
+            title="Reset catalog"
+            className="gap-2 text-xs"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Reset
           </Button>
 
           <Button variant="outline" onClick={handleLogout} className="gap-2">
             <LogOut className="h-4 w-4" /> Lock
           </Button>
 
-          <Button asChild variant="ghost" size="icon" aria-label="View live site">
+          <Button asChild variant="ghost" size="icon" aria-label="View live shop">
             <Link to="/shop">
               <Eye className="h-4 w-4" />
             </Link>
@@ -459,23 +594,81 @@ function AdminDashboard() {
         </div>
       </div>
 
-      {/* Add Product Drawer / Panel */}
-      {isAdding && (
-        <div className="mt-8 rounded-2xl border border-primary/30 bg-surface p-6 shadow-xl sm:p-8">
+      {/* Stats Cards */}
+      <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        <div className="rounded-2xl border border-border bg-surface p-4">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            Total Catalog
+          </p>
+          <p className="mt-1 text-2xl font-bold">{stats.total}</p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">
+            {availableCategories.length} categories
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-surface p-4">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            Best Sellers
+          </p>
+          <p className="mt-1 text-2xl font-bold text-primary">
+            {stats.bestSellersCount}
+          </p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">
+            Featured on homepage
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-surface p-4">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            Low Stock (&le;5)
+          </p>
+          <p className="mt-1 text-2xl font-bold text-amber-500">{stats.lowStock}</p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">Ready for restock</p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-surface p-4">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            Sold Out (0)
+          </p>
+          <p className="mt-1 text-2xl font-bold text-destructive">
+            {stats.outOfStock}
+          </p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">Zero stock remaining</p>
+        </div>
+      </div>
+
+      {/* Add / Edit Product Drawer Panel */}
+      {isFormOpen && (
+        <div
+          ref={formRef}
+          className="mt-8 rounded-2xl border border-primary/40 bg-surface p-6 shadow-xl sm:p-8"
+        >
           <div className="flex items-center justify-between border-b border-border pb-4">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" />
-              <h2 className="text-base font-semibold">Add New Drop</h2>
+              {editingProduct ? (
+                <Pencil className="h-4 w-4 text-primary" />
+              ) : (
+                <Sparkles className="h-4 w-4 text-primary" />
+              )}
+              <h2 className="text-base font-semibold">
+                {editingProduct ? `Edit "${editingProduct.name}"` : "Add New Drop"}
+              </h2>
+              {editingProduct && (
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary uppercase tracking-wider">
+                  Editing Mode
+                </span>
+              )}
             </div>
             <button
-              onClick={() => setIsAdding(false)}
+              onClick={resetForm}
               className="text-muted-foreground hover:text-foreground"
+              title="Close form"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
-          <form onSubmit={handleCreateProduct} className="mt-6 grid gap-8 lg:grid-cols-2">
+          <form onSubmit={handleSaveProduct} className="mt-6 grid gap-8 lg:grid-cols-2">
             {/* Left Column: Product Information */}
             <div className="space-y-4">
               <div>
@@ -551,56 +744,88 @@ function AdminDashboard() {
                     ))}
                   </select>
                 ) : (
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <input
-                      type="text"
-                      autoFocus
-                      required
-                      value={customCategory}
-                      onChange={(e) => setCustomCategory(e.target.value)}
-                      placeholder="e.g. Socks, Hoodies, Accessories..."
-                      className="h-11 w-full rounded-xl border border-primary bg-background px-4 text-sm outline-none focus:ring-1 focus:ring-primary"
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    required
+                    value={customCategory}
+                    onChange={(e) => setCustomCategory(e.target.value)}
+                    placeholder="e.g. Socks, Accessories, Denim..."
+                    className="mt-1.5 h-11 w-full rounded-xl border border-primary bg-background px-4 text-xs outline-none"
+                    autoFocus
+                  />
                 )}
               </div>
 
+              {/* Badge Selection: None, Best Seller, New, Low Stock */}
               <div>
                 <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                  Highlight Badge
+                  Highlight Badge (Best Seller, New Drop)
                 </label>
-                <select
-                  value={formBadge}
-                  onChange={(e) =>
-                    setFormBadge(e.target.value as "New" | "Best Seller" | "Low Stock" | "")
-                  }
-                  className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-xs uppercase tracking-[0.1em] outline-none focus:border-primary"
-                >
-                  <option value="">None</option>
+                <div className="mt-1.5 grid grid-cols-4 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFormBadge("")}
+                    className={`h-9 rounded-xl border text-[10px] font-semibold uppercase tracking-wider transition-colors ${
+                      formBadge === ""
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    None
+                  </button>
                   {BADGES.map((b) => (
-                    <option key={b} value={b}>
+                    <button
+                      key={b}
+                      type="button"
+                      onClick={() => setFormBadge(b)}
+                      className={`h-9 rounded-xl border text-[10px] font-semibold uppercase tracking-wider transition-colors ${
+                        formBadge === b
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-background text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
                       {b}
-                    </option>
+                    </button>
                   ))}
-                </select>
+                </div>
               </div>
 
+              {/* Size Availability Toggles */}
               <div>
-                <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                  Available Sizes
-                </label>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                    Available Sizes *
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={selectAllSizes}
+                      className="text-[9px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                    >
+                      All
+                    </button>
+                    <span className="text-[9px] text-muted-foreground">·</span>
+                    <button
+                      type="button"
+                      onClick={clearSizes}
+                      className="text-[9px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-2">
                   {ALL_SIZES.map((size) => {
-                    const selected = formSizes.includes(size);
+                    const active = formSizes.includes(size);
                     return (
                       <button
-                        type="button"
                         key={size}
+                        type="button"
                         onClick={() => toggleSize(size)}
-                        className={`h-9 min-w-10 rounded-lg border px-3 text-xs font-semibold transition-all ${
-                          selected
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-background text-muted-foreground hover:border-foreground/40"
+                        className={`h-10 min-w-12 rounded-xl border px-3 text-xs font-semibold uppercase tracking-wider transition-colors ${
+                          active
+                            ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                            : "border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground"
                         }`}
                       >
                         {size}
@@ -608,6 +833,11 @@ function AdminDashboard() {
                     );
                   })}
                 </div>
+                {formSizes.length === 0 && (
+                  <p className="mt-1 text-[10px] text-destructive">
+                    Select at least one size for buyers to choose from.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -618,27 +848,20 @@ function AdminDashboard() {
                   rows={3}
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="Drop details, cut, fit and material..."
-                  className="mt-1.5 w-full rounded-xl border border-border bg-background p-3 text-sm outline-none focus:border-primary"
+                  placeholder="Fabric, cut details, fit recommendations..."
+                  className="mt-1.5 w-full rounded-xl border border-border bg-background p-3 text-xs outline-none focus:border-primary"
                 />
               </div>
             </div>
 
             {/* Right Column: Multi-Image Manager */}
-            <div className="flex flex-col justify-between space-y-4">
+            <div className="space-y-4">
               <div>
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                      Product Images
-                    </label>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                      {formImages.length} added
-                    </span>
-                  </div>
-
-                  {/* Mode Toggle Switch */}
-                  <div className="flex rounded-lg border border-border bg-background p-0.5">
+                  <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                    Product Photos ({formImages.length})
+                  </label>
+                  <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-0.5">
                     <button
                       type="button"
                       onClick={() => setImageInputMode("file")}
@@ -709,7 +932,11 @@ function AdminDashboard() {
                       placeholder="Paste image URL (e.g. https://...)"
                       className="h-11 flex-1 rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
                     />
-                    <Button type="button" onClick={() => handleAddUrlImage()} className="h-11 px-4">
+                    <Button
+                      type="button"
+                      onClick={() => handleAddUrlImage()}
+                      className="h-11 px-4"
+                    >
                       Add
                     </Button>
                   </div>
@@ -720,7 +947,7 @@ function AdminDashboard() {
                   {formImages.length > 0 ? (
                     <div>
                       <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
-                        <span>Reorder or set cover photo</span>
+                        <span>Cover photo is marked with star</span>
                         <button
                           type="button"
                           onClick={() => setFormImages([])}
@@ -748,54 +975,54 @@ function AdminDashboard() {
                                 className="h-full w-full object-cover"
                               />
 
-                              {/* Cover Badge */}
-                              <div className="absolute left-2 top-2 z-10">
-                                {isCover ? (
-                                  <span className="flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary-foreground shadow-md">
-                                    <Star className="h-2.5 w-2.5 fill-current" /> Cover
-                                  </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => makeCoverImage(index)}
-                                    className="rounded-full bg-background/80 px-2 py-0.5 text-[9px] font-medium text-foreground opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 hover:bg-background"
-                                  >
-                                    Set cover
-                                  </button>
-                                )}
-                              </div>
+                              {isCover && (
+                                <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary-foreground shadow">
+                                  <Star className="h-2.5 w-2.5 fill-current" /> Cover
+                                </span>
+                              )}
 
-                              {/* Controls Overlay */}
-                              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 text-white">
-                                <div className="flex items-center gap-1">
+                              <div className="absolute inset-0 flex flex-col justify-between bg-black/60 p-2 opacity-0 transition-opacity group-hover:opacity-100">
+                                <div className="flex justify-end">
                                   <button
                                     type="button"
-                                    disabled={index === 0}
-                                    onClick={() => moveImage(index, -1)}
-                                    className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white disabled:opacity-30 hover:bg-black"
-                                    title="Move left"
+                                    onClick={() => removeImage(index)}
+                                    className="flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
+                                    title="Delete photo"
                                   >
-                                    <ChevronLeft className="h-3 w-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={index === formImages.length - 1}
-                                    onClick={() => moveImage(index, 1)}
-                                    className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white disabled:opacity-30 hover:bg-black"
-                                    title="Move right"
-                                  >
-                                    <ChevronRight className="h-3 w-3" />
+                                    <X className="h-3.5 w-3.5" />
                                   </button>
                                 </div>
 
-                                <button
-                                  type="button"
-                                  onClick={() => removeImage(index)}
-                                  className="flex h-6 w-6 items-center justify-center rounded-full bg-destructive/80 text-white hover:bg-destructive"
-                                  title="Remove image"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </button>
+                                <div className="flex items-center justify-between gap-1">
+                                  {!isCover && (
+                                    <button
+                                      type="button"
+                                      onClick={() => makeCoverImage(index)}
+                                      className="rounded bg-white/20 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur hover:bg-primary hover:text-primary-foreground"
+                                    >
+                                      Set cover
+                                    </button>
+                                  )}
+
+                                  <div className="ml-auto flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={index === 0}
+                                      onClick={() => moveImage(index, -1)}
+                                      className="flex h-6 w-6 items-center justify-center rounded bg-white/20 text-white disabled:opacity-20"
+                                    >
+                                      <ChevronLeft className="h-3 w-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={index === formImages.length - 1}
+                                      onClick={() => moveImage(index, 1)}
+                                      className="flex h-6 w-6 items-center justify-center rounded bg-white/20 text-white disabled:opacity-20"
+                                    >
+                                      <ChevronRight className="h-3 w-3" />
+                                    </button>
+                                  </div>
+                                </div>
                               </div>
                             </div>
                           );
@@ -803,25 +1030,25 @@ function AdminDashboard() {
                       </div>
                     </div>
                   ) : (
-                    <div className="flex aspect-[4/3] w-full flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background p-6 text-center text-muted-foreground">
-                      <ImageIcon className="h-8 w-8 stroke-1 text-muted-foreground/60" />
-                      <p className="mt-2 text-xs font-medium text-foreground">
-                        No product photos attached yet
-                      </p>
-                      <p className="mt-1 text-[10px] text-muted-foreground">
-                        Add one or multiple photos — the first photo is used as the main storefront cover.
+                    <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-background/50 p-8 text-center text-xs text-muted-foreground">
+                      <ImageIcon className="h-8 w-8 text-muted-foreground/40" />
+                      <p className="mt-2 font-medium">No photos attached</p>
+                      <p className="text-[10px]">
+                        Upload images or paste direct links to preview them here.
                       </p>
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4">
-                <Button type="button" variant="outline" onClick={() => setIsAdding(false)}>
+              {/* Actions */}
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
+                <Button type="button" variant="outline" onClick={resetForm}>
                   Cancel
                 </Button>
-                <Button type="submit" size="lg" className="gap-2">
-                  <Check className="h-4 w-4" /> Save & Publish Drop
+                <Button type="submit" className="gap-2 px-6">
+                  <Check className="h-4 w-4" />
+                  {editingProduct ? "Save Changes" : "Publish Drop"}
                 </Button>
               </div>
             </div>
@@ -842,7 +1069,7 @@ function AdminDashboard() {
           />
         </div>
 
-        {/* Dynamic Category Filter Tabs (automatically includes custom categories like Socks) */}
+        {/* Dynamic Category Filter Tabs */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {["All", ...availableCategories].map((category) => (
             <button
@@ -876,7 +1103,8 @@ function AdminDashboard() {
           {filtered.map((item) => {
             const hasImages = item.images && item.images.length > 0;
             const coverImage = hasImages ? item.images[0] : "";
-            const extraCount = hasImages && item.images.length > 1 ? item.images.length - 1 : 0;
+            const extraCount =
+              hasImages && item.images.length > 1 ? item.images.length - 1 : 0;
 
             return (
               <div
@@ -903,21 +1131,36 @@ function AdminDashboard() {
                   )}
                 </div>
 
-                {/* Name, Category & Badge */}
+                {/* Name, Category & Quick Badge Toggle */}
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-sm font-semibold">{item.name}</h3>
-                    {item.badge && (
-                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary">
-                        {item.badge}
-                      </span>
-                    )}
+
+                    {/* Quick Badge Clicker: click to cycle badge or set Best Seller */}
+                    <button
+                      type="button"
+                      onClick={() => cycleBadge(item.id, item.badge)}
+                      title="Click to toggle: None → Best Seller → New → Low Stock"
+                      className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider transition-transform active:scale-95 ${
+                        item.badge === "Best Seller"
+                          ? "bg-primary text-primary-foreground shadow-sm"
+                          : item.badge
+                            ? "bg-primary/10 text-primary border border-primary/20"
+                            : "border border-dashed border-border text-muted-foreground hover:border-foreground/50 hover:text-foreground"
+                      }`}
+                    >
+                      {item.badge ? item.badge : "+ Badge"}
+                    </button>
                   </div>
+
                   <p className="mt-1 text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">{item.category}</span> · Sizes:{" "}
-                    {item.sizes.join(", ")} · {item.images.length} photo{item.images.length !== 1 ? "s" : ""}
+                    <span className="font-medium text-foreground">{item.category}</span> ·
+                    Sizes: {item.sizes.join(", ")} · {item.images.length} photo
+                    {item.images.length !== 1 ? "s" : ""}
                   </p>
-                  <p className="mt-1 block text-xs font-semibold sm:hidden">R {item.price}</p>
+                  <p className="mt-1 block text-xs font-semibold sm:hidden">
+                    R {item.price}
+                  </p>
                 </div>
 
                 {/* Price (ZAR) */}
@@ -925,7 +1168,7 @@ function AdminDashboard() {
                   <button
                     onClick={() => handleQuickPrice(item.id, item.price)}
                     className="group flex items-center gap-1.5 text-sm font-semibold hover:text-primary"
-                    title="Click to edit price"
+                    title="Click to edit price directly"
                   >
                     <span>R {item.price}</span>
                     <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100">
@@ -958,18 +1201,35 @@ function AdminDashboard() {
                   </button>
                 </div>
 
-                {/* Actions */}
-                <div className="flex items-center justify-end gap-2">
+                {/* Actions: Edit, View Live, Delete */}
+                <div className="flex items-center justify-end gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleStartEdit(item)}
+                    className="h-8 gap-1.5 px-2.5 text-xs font-medium hover:border-primary hover:text-primary"
+                    title="Edit all product details"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Edit</span>
+                  </Button>
+
                   <Button asChild size="sm" variant="ghost" className="h-8 px-2 text-xs">
-                    <Link to="/product/$slug" params={{ slug: item.slug }}>
+                    <Link
+                      to="/product/$slug"
+                      params={{ slug: item.slug }}
+                      title="View live product page"
+                    >
                       <Eye className="h-4 w-4" />
                     </Link>
                   </Button>
+
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => handleDeleteProduct(item.id, item.name)}
                     className="h-8 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    title="Delete product"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
