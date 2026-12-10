@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
+import { ProductCard } from "@/components/site/ProductCard";
+import { Reveal } from "@/components/site/Reveal";
 import { Button } from "@/components/ui/button";
 import {
   Carousel,
@@ -9,23 +10,21 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel";
-import { ProductCard } from "@/components/site/ProductCard";
-import { Reveal } from "@/components/site/Reveal";
-import { categories } from "@/data/products";
 import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "ILoveMyBlunts — South African Streetwear" },
+      { title: "ILoveMyBlunts — Durban Streetwear" },
       {
         name: "description",
-        content: "South African streetwear crafted with quality, confidence and individuality.",
+        content:
+          "Streetwear crafted with purpose in Durban. Heavyweight tracksuits, boxy tees, clean polos and headwear.",
       },
-      { property: "og:title", content: "ILoveMyBlunts" },
+      { property: "og:title", content: "ILoveMyBlunts — Durban Streetwear" },
       {
         property: "og:description",
-        content: "South African streetwear crafted with quality, confidence and individuality.",
+        content: "Streetwear crafted with purpose in Durban.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -36,83 +35,73 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { catalog } = useStore();
+  const heroImage = "/hero.webp";
+
+  // Items with "New" badge or recent creations
   const newArrivals = catalog.filter((p) => p.badge === "New" || p.createdAt >= 4);
-  const bestSellers = catalog.filter((p) => p.sold >= 150);
+
+  // Items with "Best Seller" badge or high sales
+  const bestSellers = catalog.filter((p) => p.badge === "Best Seller" || p.sold >= 150);
 
   return (
     <div className="space-y-16 pb-24 sm:space-y-24 sm:pb-32">
-      {/* Hero Section — Full Viewport Height */}
-      <section className="relative h-[100svh] min-h-[100svh] w-full overflow-hidden bg-background">
+      {/* Hero section: stretches full height down the screen */}
+      <section className="relative flex h-[100svh] min-h-[100svh] flex-col justify-end overflow-hidden bg-hero">
         <img
-          src={`${import.meta.env.BASE_URL}hero.webp`}
-          alt="ILoveMyBlunts Streetwear"
-          width={1920}
-          height={1080}
-          fetchPriority="high"
-          loading="eager"
+          src={heroImage}
+          alt="ILoveMyBlunts campaign hero"
           className="absolute inset-0 h-full w-full object-cover object-center"
+          loading="eager"
+          decoding="async"
         />
-        <div className="hero-shade absolute inset-0" />
+        <div className="absolute inset-0 hero-shade" />
 
-        <div className="relative mx-auto flex h-full max-w-[1600px] flex-col justify-end px-5 pb-12 sm:px-8 sm:pb-16 lg:px-10 lg:pb-20">
-          <Reveal>
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="text-xs uppercase tracking-[0.2em] text-hero-foreground/80">
-                  Durban · South Africa
-                </p>
-                <p className="mt-3 max-w-md text-base leading-relaxed text-hero-foreground/90 sm:text-lg">
-                  Limited drops, considered fits, cut and finished for everyday movement.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <Button asChild size="lg" className="shadow-lg">
-                  <Link to="/shop">Shop collection</Link>
-                </Button>
-                <Button
-                  asChild
-                  size="lg"
-                  variant="outline"
-                  className="border-hero-foreground/40 bg-hero/20 text-hero-foreground backdrop-blur hover:bg-hero-foreground/10"
-                >
-                  <Link to="/collections">View drops</Link>
-                </Button>
-              </div>
+        <div className="relative mx-auto w-full max-w-7xl px-4 pb-12 sm:px-6 sm:pb-16 lg:px-8 lg:pb-20">
+          <div className="max-w-2xl">
+            <p className="eyebrow text-muted-foreground">
+              Durban, South Africa · Autumn/Winter Drop
+            </p>
+            <p className="mt-3 text-sm text-foreground/80 sm:text-base">
+              Heavyweight cotton, architectural silhouettes, zero compromise. Built for those who
+              live with intention.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Button asChild size="lg" className="gap-2">
+                <Link to="/shop">
+                  Shop Drop <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="lg" className="border-border/60 bg-surface/40 backdrop-blur">
+                <Link to="/collections">View Collections</Link>
+              </Button>
             </div>
-          </Reveal>
+          </div>
         </div>
       </section>
 
       {/* Marquee ticker */}
-      <div
-        className="overflow-hidden border-y border-border py-4"
-        role="region"
-        aria-label="Brand announcements"
-      >
-        <div className="marquee-track flex whitespace-nowrap text-xs uppercase tracking-[0.2em] text-muted-foreground">
-          {Array.from({ length: 4 }).map((_, loopIndex) => (
-            <span key={loopIndex} className="flex items-center">
-              <span className="mx-6">Nationwide delivery across South Africa</span>
-              <span className="mx-2 text-primary font-bold">·</span>
-              <span className="mx-6">Free courier over R1500</span>
-              <span className="mx-2 text-primary font-bold">·</span>
-              <span className="mx-6">Crafted in Durban</span>
-              <span className="mx-2 text-primary font-bold">·</span>
-              <span className="mx-6">Limited seasonal runs</span>
-              <span className="mx-2 text-primary font-bold">·</span>
-            </span>
-          ))}
+      <div className="border-y border-border/60 bg-surface/40 py-3 backdrop-blur overflow-hidden">
+        <div className="flex select-none gap-8 whitespace-nowrap text-xs font-semibold uppercase tracking-[0.25em] text-muted-foreground animate-marquee">
+          <span>Nationwide Courier · R95 Flat Rate</span>
+          <span>·</span>
+          <span>Free delivery over R1,500</span>
+          <span>·</span>
+          <span>Durban Atelier Design</span>
+          <span>·</span>
+          <span>Limited numbered runs</span>
+          <span>·</span>
+          <span>Nationwide Courier · R95 Flat Rate</span>
+          <span>·</span>
+          <span>Free delivery over R1,500</span>
+          <span>·</span>
+          <span>Durban Atelier Design</span>
+          <span>·</span>
+          <span>Limited numbered runs</span>
         </div>
       </div>
 
       {/* New Arrivals — Sideways Sliding Carousel */}
-      <Section
-        eyebrow="Fresh drop"
-        title="New arrivals"
-        href="/shop"
-        linkLabel="View all"
-      >
+      <Section eyebrow="Just landed" title="New arrivals" href="/shop" linkLabel="View all drops">
         <Carousel opts={{ align: "start", dragFree: true }} className="w-full">
           <div className="relative">
             <CarouselContent className="-ml-3 md:-ml-4">
@@ -121,77 +110,51 @@ function Index() {
                   key={product.id}
                   className="basis-[70%] pl-3 sm:basis-[42%] md:basis-1/3 md:pl-4 lg:basis-1/4"
                 >
-                  <ProductCard product={product} priority />
+                  <ProductCard product={product} />
                 </CarouselItem>
               ))}
             </CarouselContent>
-            <CarouselPrevious className="hidden md:inline-flex -left-4 bg-background/90 shadow-md backdrop-blur hover:bg-background" />
-            <CarouselNext className="hidden md:inline-flex -right-4 bg-background/90 shadow-md backdrop-blur hover:bg-background" />
+            <div className="hidden md:flex items-center justify-end gap-2 pt-4">
+              <CarouselPrevious className="static translate-y-0 h-9 w-9 border-border bg-surface/80 backdrop-blur" />
+              <CarouselNext className="static translate-y-0 h-9 w-9 border-border bg-surface/80 backdrop-blur" />
+            </div>
           </div>
         </Carousel>
       </Section>
 
-      {/* Video Feature Section */}
-      <section className="mx-auto max-w-[1600px] px-5 py-6 sm:px-8 lg:px-10">
-        <Reveal>
-          <div className="relative min-h-[480px] overflow-hidden rounded-2xl bg-surface sm:min-h-[620px]">
-            <video
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="absolute inset-0 h-full w-full object-cover"
-            >
-              <source src={`${import.meta.env.BASE_URL}video.mp4`} type="video/mp4" />
-              Your browser does not support the video tag.
-            </video>
-            <div className="editorial-shade absolute inset-0" />
-            <div className="relative flex min-h-[480px] flex-col justify-end gap-5 p-6 sm:min-h-[620px] sm:p-12 lg:p-16">
-              <p className="text-[10px] uppercase tracking-[0.18em] text-hero-foreground/75">
-                Motion · Vision
-              </p>
-              <h2 className="display-xl max-w-[14ch] text-4xl text-hero-foreground sm:text-6xl">
+      {/* Video Banner */}
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="relative overflow-hidden rounded-3xl border border-border bg-surface shadow-2xl">
+          <video
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="h-[460px] w-full object-cover sm:h-[540px] lg:h-[620px]"
+          >
+            <source src="/video.mp4" type="video/mp4" />
+          </video>
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+          <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-10 lg:p-16">
+            <div className="max-w-xl">
+              <p className="eyebrow text-primary">Motion · Vision</p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-4xl">
                 ILoveMyBlunts
               </h2>
-              <p className="max-w-md text-sm leading-relaxed text-hero-foreground/80">
+              <p className="mt-3 text-sm text-neutral-300 sm:text-base">
                 Crafted for those who move with intention. Designed in Durban, worn everywhere.
               </p>
-              <div>
-                <Button
-                  asChild
-                  size="lg"
-                  variant="outline"
-                  className="border-hero-foreground/50 bg-hero/20 text-hero-foreground hover:bg-hero-foreground/10"
-                >
-                  <Link to="/collections">Explore collections</Link>
+              <div className="mt-6 flex items-center gap-3">
+                <Button asChild size="lg" className="gap-2">
+                  <Link to="/collections">
+                    Explore collections <ArrowRight className="h-4 w-4" />
+                  </Link>
                 </Button>
               </div>
             </div>
           </div>
-        </Reveal>
-      </section>
-
-      {/* Browse by Category */}
-      <Section eyebrow="Browse" title="Shop by category">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
-          {categories.map((category, index) => (
-            <Reveal key={category} delay={index * 60}>
-              <Link
-                to="/shop"
-                search={{ category }}
-                className="group relative block aspect-[3/4] overflow-hidden rounded-xl bg-surface p-5 transition-colors hover:border-foreground/20 border border-border"
-              >
-                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between p-4 text-foreground">
-                  <span className="rounded-full bg-background/90 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] backdrop-blur">
-                    {category}
-                  </span>
-                  <ArrowRight className="h-5 w-5 -translate-x-2 opacity-0 transition-[transform,opacity] group-hover:translate-x-0 group-hover:opacity-100" />
-                </div>
-              </Link>
-            </Reveal>
-          ))}
         </div>
-      </Section>
+      </section>
 
       {/* Best Sellers — Sideways Sliding Carousel */}
       <Section eyebrow="Loved most" title="Best sellers" href="/shop" linkLabel="Shop all">
@@ -207,33 +170,35 @@ function Index() {
                 </CarouselItem>
               ))}
             </CarouselContent>
-            <CarouselPrevious className="hidden md:inline-flex -left-4 bg-background/90 shadow-md backdrop-blur hover:bg-background" />
-            <CarouselNext className="hidden md:inline-flex -right-4 bg-background/90 shadow-md backdrop-blur hover:bg-background" />
+            <div className="hidden md:flex items-center justify-end gap-2 pt-4">
+              <CarouselPrevious className="static translate-y-0 h-9 w-9 border-border bg-surface/80 backdrop-blur" />
+              <CarouselNext className="static translate-y-0 h-9 w-9 border-border bg-surface/80 backdrop-blur" />
+            </div>
           </div>
         </Carousel>
       </Section>
 
-      {/* Studio Callout */}
-      <section className="mx-auto max-w-[1600px] px-5 pb-20 sm:px-8 lg:px-10 lg:pb-28">
-        <Reveal>
-          <div className="flex flex-col items-start justify-between gap-8 rounded-2xl bg-surface p-8 sm:p-14 lg:flex-row lg:items-center lg:p-16">
-            <div className="max-w-2xl space-y-4">
-              <p className="eyebrow">The Durban Studio</p>
-              <h2 className="display-xl text-3xl sm:text-5xl">
-                Small runs. Made to last.
-              </h2>
-              <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                We produce in controlled volumes so every stitch, weight, and cut meets our
-                standard. Available across South Africa via door-to-door courier.
-              </p>
+      {/* Studio callout */}
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-surface via-surface/80 to-surface/40 p-8 sm:p-14">
+          <div className="relative z-10 max-w-2xl">
+            <span className="eyebrow text-primary">The Atelier</span>
+            <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-4xl">
+              Made in small batches. Never mass-produced.
+            </h2>
+            <p className="mt-4 text-sm text-muted-foreground sm:text-base">
+              Every drop is developed from custom patterns cut in Durban. When a run sells out, it’s archived.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-4">
+              <Button asChild>
+                <Link to="/about">Our Story</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/contact">Get in Touch</Link>
+              </Button>
             </div>
-            <Button asChild size="lg" className="shrink-0">
-              <Link to="/about">
-                Read our story <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
           </div>
-        </Reveal>
+        </div>
       </section>
     </div>
   );
@@ -248,26 +213,24 @@ function Section({
 }: {
   eyebrow: string;
   title: string;
-  href?: string;
-  linkLabel?: string;
-  children: ReactNode;
+  href: string;
+  linkLabel: string;
+  children: React.ReactNode;
 }) {
   return (
-    <section className="mx-auto max-w-[1600px] px-5 sm:px-8 lg:px-10">
+    <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <Reveal>
-        <div className="mb-6 flex items-end justify-between border-b border-border pb-4">
+        <div className="mb-6 flex flex-col gap-2 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="eyebrow">{eyebrow}</p>
-            <h2 className="display-xl mt-2 text-2xl sm:text-4xl">{title}</h2>
+            <p className="eyebrow text-muted-foreground">{eyebrow}</p>
+            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{title}</h2>
           </div>
-          {href && linkLabel && (
-            <Link
-              to={href}
-              className="link-underline shrink-0 pb-1 text-[10px] uppercase tracking-[0.14em]"
-            >
-              {linkLabel}
-            </Link>
-          )}
+          <Link
+            to={href}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
+          >
+            {linkLabel} <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </Reveal>
       {children}
