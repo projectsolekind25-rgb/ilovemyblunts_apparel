@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ProductCard } from "@/components/site/ProductCard";
-import { categories } from "@/data/products";
+import { categories as defaultCategories } from "@/data/products";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +59,17 @@ function Shop() {
     navigate({ search: (previous) => ({ ...previous, ...patch }) });
   };
 
+  // Dynamically compute all categories from catalog so custom categories appear
+  const availableCategories = useMemo(() => {
+    const set = new Set<string>(defaultCategories);
+    catalog.forEach((product) => {
+      if (product.category && product.category.trim()) {
+        set.add(product.category.trim());
+      }
+    });
+    return Array.from(set);
+  }, [catalog]);
+
   const filtered = useMemo(() => {
     let list = catalog.filter((product) => {
       if (search.category && product.category !== search.category) return false;
@@ -112,7 +123,7 @@ function Shop() {
         <Chip active={!search.category} onClick={() => updateSearch({ category: undefined })}>
           All
         </Chip>
-        {categories.map((category) => (
+        {availableCategories.map((category) => (
           <Chip
             key={category}
             active={search.category === category}
@@ -193,3 +204,4 @@ function Chip({
     </Button>
   );
 }
+
