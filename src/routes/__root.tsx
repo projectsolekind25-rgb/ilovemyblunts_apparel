@@ -11,7 +11,6 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import logoAsset from "@/assets/ilovemyblunts-logo.webp.asset.json";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
@@ -30,7 +29,7 @@ function NotFoundComponent() {
           The page you're looking for doesn't exist or has been moved.
         </p>
         <div className="mt-6">
-          <Button asChild><Link to="/">Back to AnadaOne</Link></Button>
+          <Button asChild><Link to="/">Back to ILoveMyBlunts</Link></Button>
         </div>
       </div>
     </div>
@@ -63,7 +62,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           >
             Try again
           </Button>
-          <Button asChild variant="outline"><Link to="/">Back to AnadaOne</Link></Button>
+          <Button asChild variant="outline"><Link to="/">Back to ILoveMyBlunts</Link></Button>
         </div>
       </div>
     </div>
@@ -72,16 +71,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
-    // Each content route, / included, must still set its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "AnadaOne Clothing — Premium South African Streetwear" },
+      { title: "ILoveMyBlunts — South African Streetwear" },
       { name: "description", content: "Durban streetwear with quality, confidence and individuality. Nationwide delivery across South Africa." },
-      { name: "author", content: "AnadaOne Clothing" },
-      { property: "og:title", content: "AnadaOne Clothing — Premium South African Streetwear" },
+      { name: "author", content: "ILoveMyBlunts" },
+      { property: "og:title", content: "ILoveMyBlunts — South African Streetwear" },
       { property: "og:description", content: "Durban streetwear with quality, confidence and individuality." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -94,7 +90,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       {
         rel: "preload",
-        href: logoAsset.url,
+        href: `${import.meta.env.BASE_URL}Logo.webp`,
         as: "image",
         type: "image/webp",
       },
@@ -138,3 +134,4 @@ function RootComponent() {
     </QueryClientProvider>
   );
 }
+
