@@ -3,7 +3,7 @@ export type Product = {
   slug: string;
   name: string;
   price: number;
-  category: "Tracksuits" | "Tees" | "Polos" | "Headwear";
+  category: string;
   images: string[];
   badge?: "New" | "Best Seller" | "Low Stock";
   sizes: string[];
@@ -131,7 +131,8 @@ export const products: Product[] = [
   },
 ];
 
-export const categories = ["Tracksuits", "Tees", "Polos", "Headwear"] as const;
+export const DEFAULT_CATEGORIES = ["Tracksuits", "Tees", "Polos", "Headwear"] as const;
+export const categories = DEFAULT_CATEGORIES;
 
 export const CATALOG_STORAGE_KEY = "ilmb_catalog_products";
 
@@ -170,5 +171,6 @@ export const WHATSAPP = "+27 69 430 8483";
 export const WHATSAPP_LINK = "https://wa.me/27694308483";
 export const INSTAGRAM_HANDLE = "ilovemyblunts_apparel";
 export const INSTAGRAM_LINK = "https://instagram.com/ilovemyblunts_apparel";
+
 
 
