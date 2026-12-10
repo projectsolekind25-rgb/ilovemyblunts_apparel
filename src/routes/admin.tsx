@@ -1,8 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Image as ImageIcon,
   KeyRound,
@@ -13,6 +17,8 @@ import {
   Plus,
   Search,
   Sparkles,
+  Star,
+  Tag,
   Trash2,
   Upload,
   X,
@@ -20,7 +26,12 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { CATALOG_STORAGE_KEY, products as defaultProducts, type Product } from "@/data/products";
+import {
+  CATALOG_STORAGE_KEY,
+  DEFAULT_CATEGORIES,
+  products as defaultProducts,
+  type Product,
+} from "@/data/products";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -36,8 +47,7 @@ const ADMIN_PIN = "3838";
 const STORAGE_KEY = CATALOG_STORAGE_KEY;
 const AUTH_KEY = "ilmb_admin_authenticated";
 
-const CATEGORIES: Product["category"][] = ["Tracksuits", "Tees", "Polos", "Headwear"];
-const ALL_SIZES = ["S", "M", "L", "XL", "2XL"];
+const ALL_SIZES = ["S", "M", "L", "XL", "2XL", "One Size"];
 const BADGES: ("New" | "Best Seller" | "Low Stock")[] = ["New", "Best Seller", "Low Stock"];
 
 /**
@@ -96,21 +106,34 @@ function AdminDashboard() {
   const [isAdding, setIsAdding] = useState(false);
   const [formName, setFormName] = useState("");
   const [formPrice, setFormPrice] = useState("");
-  const [formCategory, setFormCategory] = useState<Product["category"]>("Tracksuits");
+
+  // Category State (Select existing OR type custom)
+  const [categoryMode, setCategoryMode] = useState<"select" | "custom">("select");
+  const [formCategory, setFormCategory] = useState<string>("Tracksuits");
+  const [customCategory, setCustomCategory] = useState<string>("");
+
   const [formBadge, setFormBadge] = useState<"New" | "Best Seller" | "Low Stock" | "">("");
   const [formSizes, setFormSizes] = useState<string[]>(["M", "L", "XL"]);
   const [formStock, setFormStock] = useState("20");
   const [formDescription, setFormDescription] = useState("");
 
-  // Dual Image State: File Attachment vs Link URL
-  const [imageMode, setImageMode] = useState<"file" | "url">("file");
-  const [formImageUrl, setFormImageUrl] = useState("");
-  const [attachedImage, setAttachedImage] = useState<string | null>(null);
-  const [isProcessingImage, setIsProcessingImage] = useState(false);
+  // Multi-Image State
+  const [formImages, setFormImages] = useState<string[]>([]);
+  const [imageInputMode, setImageInputMode] = useState<"file" | "url">("file");
+  const [urlInput, setUrlInput] = useState("");
+  const [isProcessingImages, setIsProcessingImages] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Active preview is either the attached file data or the pasted URL
-  const activeImagePreview = imageMode === "file" ? attachedImage : formImageUrl.trim();
+  // Compute all available categories from defaults + existing items
+  const availableCategories = useMemo(() => {
+    const set = new Set<string>(DEFAULT_CATEGORIES);
+    products.forEach((p) => {
+      if (p.category && p.category.trim()) {
+        set.add(p.category.trim());
+      }
+    });
+    return Array.from(set);
+  }, [products]);
 
   // Check auth & load products on mount
   useEffect(() => {
@@ -167,31 +190,78 @@ function AdminDashboard() {
     );
   };
 
-  // Handle local file selection
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Handle local file selection (supports multiple files at once)
+  const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
 
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select an image file (PNG, JPG, WEBP).");
+    setIsProcessingImages(true);
+    const validFiles = Array.from(files).filter((file) => file.type.startsWith("image/"));
+
+    if (validFiles.length === 0) {
+      toast.error("Please select valid image files (JPG, PNG, WEBP).");
+      setIsProcessingImages(false);
       return;
     }
 
     try {
-      setIsProcessingImage(true);
-      const compressedDataUrl = await compressAndReadImage(file);
-      setAttachedImage(compressedDataUrl);
-      toast.success("Image attached successfully.");
+      const compressedList = await Promise.all(
+        validFiles.map((file) => compressAndReadImage(file)),
+      );
+      setFormImages((prev) => [...prev, ...compressedList]);
+      toast.success(`Added ${compressedList.length} image${compressedList.length > 1 ? "s" : ""}.`);
     } catch {
-      toast.error("Failed to process image. Please try again.");
+      toast.error("Error optimizing one or more photos. Please try again.");
     } finally {
-      setIsProcessingImage(false);
+      setIsProcessingImages(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
-  const removeAttachedImage = () => {
-    setAttachedImage(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+  // Add an image from direct URL
+  const handleAddUrlImage = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = urlInput.trim();
+    if (!trimmed) {
+      toast.error("Please enter a valid image link.");
+      return;
+    }
+    setFormImages((prev) => [...prev, trimmed]);
+    setUrlInput("");
+    toast.success("Image link added.");
+  };
+
+  // Remove a specific image
+  const removeImage = (indexToRemove: number) => {
+    setFormImages((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
+  // Set an image as the cover (moves it to index 0)
+  const makeCoverImage = (index: number) => {
+    if (index === 0) return;
+    setFormImages((prev) => {
+      const copy = [...prev];
+      const [chosen] = copy.splice(index, 1);
+      if (chosen) copy.unshift(chosen);
+      return copy;
+    });
+    toast.success("Cover image updated.");
+  };
+
+  // Move an image position left/right
+  const moveImage = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= formImages.length) return;
+    setFormImages((prev) => {
+      const copy = [...prev];
+      const item = copy[index];
+      const targetItem = copy[target];
+      if (item && targetItem) {
+        copy[index] = targetItem;
+        copy[target] = item;
+      }
+      return copy;
+    });
   };
 
   const handleCreateProduct = (e: React.FormEvent) => {
@@ -207,6 +277,17 @@ function AdminDashboard() {
       return;
     }
 
+    // Determine final category
+    const finalCategory =
+      categoryMode === "custom"
+        ? customCategory.trim()
+        : formCategory.trim();
+
+    if (!finalCategory) {
+      toast.error("Please select or enter a category.");
+      return;
+    }
+
     const stockNum = parseInt(formStock, 10) || 0;
     const slug = formName
       .toLowerCase()
@@ -214,27 +295,19 @@ function AdminDashboard() {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)+/g, "");
 
-    // Resolve final image list
-    const finalImages: string[] = [];
-    if (imageMode === "file" && attachedImage) {
-      finalImages.push(attachedImage);
-    } else if (imageMode === "url" && formImageUrl.trim()) {
-      finalImages.push(formImageUrl.trim());
-    }
-
     const newProduct: Product = {
       id: `prod_${Date.now()}`,
       slug: slug || `product-${Date.now()}`,
       name: formName.trim(),
       price: priceNum,
-      category: formCategory,
+      category: finalCategory,
       badge: formBadge || undefined,
       sizes: formSizes.length > 0 ? formSizes : ["M"],
       stock: stockNum,
       description:
         formDescription.trim() ||
         `Crafted with premium materials. Designed in Durban for everyday comfort and presence.`,
-      images: finalImages,
+      images: formImages,
       createdAt: Date.now(),
       sold: 0,
     };
@@ -247,8 +320,10 @@ function AdminDashboard() {
     setFormName("");
     setFormPrice("");
     setFormDescription("");
-    setFormImageUrl("");
-    setAttachedImage(null);
+    setFormImages([]);
+    setUrlInput("");
+    setCustomCategory("");
+    setCategoryMode("select");
     if (fileInputRef.current) fileInputRef.current.value = "";
     setFormStock("20");
     setFormBadge("");
@@ -389,8 +464,8 @@ function AdminDashboard() {
         <div className="mt-8 rounded-2xl border border-primary/30 bg-surface p-6 shadow-xl sm:p-8">
           <div className="flex items-center justify-between border-b border-border pb-4">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-              <h2 className="display-xl text-xl">Create New Piece</h2>
+              <Sparkles className="h-4 w-4 text-primary" />
+              <h2 className="text-base font-semibold">Add New Drop</h2>
             </div>
             <button
               onClick={() => setIsAdding(false)}
@@ -400,8 +475,8 @@ function AdminDashboard() {
             </button>
           </div>
 
-          <form onSubmit={handleCreateProduct} className="mt-6 grid gap-6 md:grid-cols-2">
-            {/* Left Column: Details */}
+          <form onSubmit={handleCreateProduct} className="mt-6 grid gap-8 lg:grid-cols-2">
+            {/* Left Column: Product Information */}
             <div className="space-y-4">
               <div>
                 <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
@@ -412,7 +487,7 @@ function AdminDashboard() {
                   required
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  placeholder="e.g. Signature Heavyweight Hoodie"
+                  placeholder="e.g. Vintage Wash Boxy Tee"
                   className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
                 />
               </div>
@@ -423,7 +498,7 @@ function AdminDashboard() {
                     Price (ZAR) *
                   </label>
                   <input
-                    type="number"
+                    type="text"
                     required
                     value={formPrice}
                     onChange={(e) => setFormPrice(e.target.value)}
@@ -446,43 +521,68 @@ function AdminDashboard() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              {/* Category Control with Custom Category Option */}
+              <div>
+                <div className="flex items-center justify-between">
                   <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                    Category
+                    Category *
                   </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCategoryMode(categoryMode === "select" ? "custom" : "select")
+                    }
+                    className="text-[10px] font-semibold uppercase tracking-wider text-primary hover:underline"
+                  >
+                    {categoryMode === "select" ? "+ New Category" : "Choose Existing"}
+                  </button>
+                </div>
+
+                {categoryMode === "select" ? (
                   <select
                     value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value as Product["category"])}
+                    onChange={(e) => setFormCategory(e.target.value)}
                     className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-xs uppercase tracking-[0.1em] outline-none focus:border-primary"
                   >
-                    {CATEGORIES.map((c) => (
+                    {availableCategories.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
                     ))}
                   </select>
-                </div>
+                ) : (
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <input
+                      type="text"
+                      autoFocus
+                      required
+                      value={customCategory}
+                      onChange={(e) => setCustomCategory(e.target.value)}
+                      placeholder="e.g. Socks, Hoodies, Accessories..."
+                      className="h-11 w-full rounded-xl border border-primary bg-background px-4 text-sm outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                )}
+              </div>
 
-                <div>
-                  <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                    Highlight Badge
-                  </label>
-                  <select
-                    value={formBadge}
-                    onChange={(e) =>
-                      setFormBadge(e.target.value as "New" | "Best Seller" | "Low Stock" | "")
-                    }
-                    className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-xs uppercase tracking-[0.1em] outline-none focus:border-primary"
-                  >
-                    <option value="">None</option>
-                    {BADGES.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                  Highlight Badge
+                </label>
+                <select
+                  value={formBadge}
+                  onChange={(e) =>
+                    setFormBadge(e.target.value as "New" | "Best Seller" | "Low Stock" | "")
+                  }
+                  className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-xs uppercase tracking-[0.1em] outline-none focus:border-primary"
+                >
+                  <option value="">None</option>
+                  {BADGES.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -524,108 +624,192 @@ function AdminDashboard() {
               </div>
             </div>
 
-            {/* Right Column: Dual Image Selector (Attach File or Link URL) */}
+            {/* Right Column: Multi-Image Manager */}
             <div className="flex flex-col justify-between space-y-4">
               <div>
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                    Product Image
-                  </label>
+                  <div className="flex items-center gap-2">
+                    <label className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                      Product Images
+                    </label>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                      {formImages.length} added
+                    </span>
+                  </div>
+
                   {/* Mode Toggle Switch */}
                   <div className="flex rounded-lg border border-border bg-background p-0.5">
                     <button
                       type="button"
-                      onClick={() => setImageMode("file")}
+                      onClick={() => setImageInputMode("file")}
                       className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider transition-colors ${
-                        imageMode === "file"
+                        imageInputMode === "file"
                           ? "bg-primary text-primary-foreground shadow-sm"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <Camera className="h-3 w-3" /> Attach File
+                      <Camera className="h-3 w-3" /> Upload Files
                     </button>
                     <button
                       type="button"
-                      onClick={() => setImageMode("url")}
+                      onClick={() => setImageInputMode("url")}
                       className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider transition-colors ${
-                        imageMode === "url"
+                        imageInputMode === "url"
                           ? "bg-primary text-primary-foreground shadow-sm"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <LinkIcon className="h-3 w-3" /> Image Link
+                      <LinkIcon className="h-3 w-3" /> Add Link
                     </button>
                   </div>
                 </div>
 
-                {/* File Attachment Input Option */}
-                {imageMode === "file" && (
+                {/* Upload Multiple Files */}
+                {imageInputMode === "file" && (
                   <div className="mt-2 space-y-2">
                     <input
                       ref={fileInputRef}
                       type="file"
+                      multiple
                       accept="image/*"
-                      onChange={handleFileChange}
+                      onChange={handleFilesSelected}
                       className="hidden"
-                      id="product-photo-upload"
+                      id="product-photos-upload"
                     />
                     <label
-                      htmlFor="product-photo-upload"
-                      className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-background p-4 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+                      htmlFor="product-photos-upload"
+                      className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border bg-background p-5 text-center text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
                     >
-                      <Upload className="h-4 w-4" />
-                      {isProcessingImage
-                        ? "Optimizing photo..."
-                        : attachedImage
-                        ? "Replace attached photo"
-                        : "Upload photo from device / camera"}
+                      <Upload className="h-5 w-5 text-primary" />
+                      <span className="font-medium text-foreground">
+                        {isProcessingImages
+                          ? "Optimizing photos..."
+                          : "Choose photos from gallery or camera"}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">
+                        Select one or multiple photos (JPG, PNG, WEBP)
+                      </span>
                     </label>
                   </div>
                 )}
 
-                {/* Direct Image URL Option */}
-                {imageMode === "url" && (
-                  <div className="mt-2">
+                {/* Add Direct Link */}
+                {imageInputMode === "url" && (
+                  <div className="mt-2 flex gap-2">
                     <input
                       type="url"
-                      value={formImageUrl}
-                      onChange={(e) => setFormImageUrl(e.target.value)}
-                      placeholder="https://images.unsplash.com/... or public image link"
-                      className="h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
+                      value={urlInput}
+                      onChange={(e) => setUrlInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddUrlImage();
+                        }
+                      }}
+                      placeholder="Paste image URL (e.g. https://...)"
+                      className="h-11 flex-1 rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
                     />
+                    <Button type="button" onClick={() => handleAddUrlImage()} className="h-11 px-4">
+                      Add
+                    </Button>
                   </div>
                 )}
 
-                {/* Live Image Preview */}
-                <div className="mt-4 flex aspect-[4/3] w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-background text-muted-foreground">
-                  {activeImagePreview ? (
-                    <div className="relative h-full w-full">
-                      <img
-                        src={activeImagePreview}
-                        alt="Product preview"
-                        className="h-full w-full object-cover"
-                        onError={() => toast.error("Could not load image from link.")}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (imageMode === "file") removeAttachedImage();
-                          else setFormImageUrl("");
-                        }}
-                        className="absolute right-2 top-2 rounded-full bg-background/90 p-1.5 text-foreground shadow-md backdrop-blur hover:bg-destructive hover:text-destructive-foreground"
-                        aria-label="Remove image"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                {/* Gallery List Preview */}
+                <div className="mt-4 space-y-3">
+                  {formImages.length > 0 ? (
+                    <div>
+                      <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
+                        <span>Reorder or set cover photo</span>
+                        <button
+                          type="button"
+                          onClick={() => setFormImages([])}
+                          className="text-destructive hover:underline"
+                        >
+                          Clear all
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        {formImages.map((img, index) => {
+                          const isCover = index === 0;
+                          return (
+                            <div
+                              key={`${img.slice(0, 30)}-${index}`}
+                              className={`group relative aspect-[3/4] overflow-hidden rounded-xl border bg-background transition-all ${
+                                isCover
+                                  ? "border-primary ring-2 ring-primary/40"
+                                  : "border-border hover:border-foreground/40"
+                              }`}
+                            >
+                              <img
+                                src={img}
+                                alt={`Product view ${index + 1}`}
+                                className="h-full w-full object-cover"
+                              />
+
+                              {/* Cover Badge */}
+                              <div className="absolute left-2 top-2 z-10">
+                                {isCover ? (
+                                  <span className="flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary-foreground shadow-md">
+                                    <Star className="h-2.5 w-2.5 fill-current" /> Cover
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => makeCoverImage(index)}
+                                    className="rounded-full bg-background/80 px-2 py-0.5 text-[9px] font-medium text-foreground opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 hover:bg-background"
+                                  >
+                                    Set cover
+                                  </button>
+                                )}
+                              </div>
+
+                              {/* Controls Overlay */}
+                              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 text-white">
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={index === 0}
+                                    onClick={() => moveImage(index, -1)}
+                                    className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white disabled:opacity-30 hover:bg-black"
+                                    title="Move left"
+                                  >
+                                    <ChevronLeft className="h-3 w-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={index === formImages.length - 1}
+                                    onClick={() => moveImage(index, 1)}
+                                    className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white disabled:opacity-30 hover:bg-black"
+                                    title="Move right"
+                                  >
+                                    <ChevronRight className="h-3 w-3" />
+                                  </button>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => removeImage(index)}
+                                  className="flex h-6 w-6 items-center justify-center rounded-full bg-destructive/80 text-white hover:bg-destructive"
+                                  title="Remove image"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   ) : (
-                    <div className="flex flex-col items-center gap-2 p-6 text-center">
+                    <div className="flex aspect-[4/3] w-full flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background p-6 text-center text-muted-foreground">
                       <ImageIcon className="h-8 w-8 stroke-1 text-muted-foreground/60" />
-                      <p className="text-xs">No image attached yet</p>
-                      <p className="text-[10px] text-muted-foreground/80">
-                        {imageMode === "file"
-                          ? "Select a photo from your gallery or camera"
-                          : "Paste an image URL from the web"}
+                      <p className="mt-2 text-xs font-medium text-foreground">
+                        No product photos attached yet
+                      </p>
+                      <p className="mt-1 text-[10px] text-muted-foreground">
+                        Add one or multiple photos — the first photo is used as the main storefront cover.
                       </p>
                     </div>
                   )}
@@ -637,7 +821,7 @@ function AdminDashboard() {
                   Cancel
                 </Button>
                 <Button type="submit" size="lg" className="gap-2">
-                  <Check className="h-4 w-4" /> Save & Publish
+                  <Check className="h-4 w-4" /> Save & Publish Drop
                 </Button>
               </div>
             </div>
@@ -651,15 +835,16 @@ function AdminDashboard() {
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
-            placeholder="Search products by name..."
+            placeholder="Search products by name or category..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-10 w-full rounded-full border border-border bg-background pl-10 pr-4 text-xs outline-none focus:border-primary"
           />
         </div>
 
+        {/* Dynamic Category Filter Tabs (automatically includes custom categories like Socks) */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {["All", ...CATEGORIES].map((category) => (
+          {["All", ...availableCategories].map((category) => (
             <button
               key={category}
               onClick={() => setFilterCategory(category)}
@@ -679,7 +864,7 @@ function AdminDashboard() {
       <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="border-b border-border bg-muted/20 px-6 py-3.5">
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-4 text-[10px] uppercase tracking-[0.14em] text-muted-foreground sm:grid-cols-[auto_2fr_1fr_1fr_auto]">
-            <span>Photo</span>
+            <span>Photos</span>
             <span>Product</span>
             <span className="hidden sm:inline">Price</span>
             <span className="hidden sm:inline">Stock</span>
@@ -689,17 +874,20 @@ function AdminDashboard() {
 
         <div className="divide-y divide-border">
           {filtered.map((item) => {
-            const hasImage = item.images && item.images.length > 0 && Boolean(item.images[0]);
+            const hasImages = item.images && item.images.length > 0;
+            const coverImage = hasImages ? item.images[0] : "";
+            const extraCount = hasImages && item.images.length > 1 ? item.images.length - 1 : 0;
+
             return (
               <div
                 key={item.id}
                 className="grid grid-cols-[auto_1fr_auto] items-center gap-4 p-4 transition-colors hover:bg-muted/10 sm:grid-cols-[auto_2fr_1fr_1fr_auto] sm:p-6"
               >
-                {/* Thumbnail */}
-                <div className="h-14 w-14 overflow-hidden rounded-xl border border-border bg-background sm:h-16 sm:w-16">
-                  {hasImage ? (
+                {/* Thumbnail + Photo count badge */}
+                <div className="relative h-14 w-14 overflow-hidden rounded-xl border border-border bg-background sm:h-16 sm:w-16">
+                  {coverImage ? (
                     <img
-                      src={item.images[0]}
+                      src={coverImage}
                       alt={item.name}
                       className="h-full w-full object-cover"
                     />
@@ -707,6 +895,11 @@ function AdminDashboard() {
                     <div className="flex h-full w-full items-center justify-center text-muted-foreground/40">
                       <Package className="h-6 w-6" />
                     </div>
+                  )}
+                  {extraCount > 0 && (
+                    <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.2 text-[9px] font-semibold text-white">
+                      +{extraCount}
+                    </span>
                   )}
                 </div>
 
@@ -721,7 +914,8 @@ function AdminDashboard() {
                     )}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {item.category} · Sizes: {item.sizes.join(", ")}
+                    <span className="font-medium text-foreground">{item.category}</span> · Sizes:{" "}
+                    {item.sizes.join(", ")} · {item.images.length} photo{item.images.length !== 1 ? "s" : ""}
                   </p>
                   <p className="mt-1 block text-xs font-semibold sm:hidden">R {item.price}</p>
                 </div>
@@ -794,4 +988,5 @@ function AdminDashboard() {
     </div>
   );
 }
+
 
