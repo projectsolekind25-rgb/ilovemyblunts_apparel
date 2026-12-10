@@ -16,13 +16,14 @@ function getBasepath(): string | undefined {
 
 export const getRouter = () => {
   const queryClient = new QueryClient();
+  const basepath = getBasepath();
 
   const router = createRouter({
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
-    basepath: getBasepath(),
+    ...(basepath ? { basepath } : {}),
   });
 
   return router;

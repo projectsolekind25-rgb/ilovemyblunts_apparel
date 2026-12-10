@@ -301,7 +301,7 @@ function AdminDashboard() {
       name: formName.trim(),
       price: priceNum,
       category: finalCategory,
-      badge: formBadge || undefined,
+      ...(formBadge ? { badge: formBadge } : {}),
       sizes: formSizes.length > 0 ? formSizes : ["M"],
       stock: stockNum,
       description:
