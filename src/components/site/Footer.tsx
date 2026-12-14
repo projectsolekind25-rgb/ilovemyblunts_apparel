@@ -50,7 +50,7 @@ export function Footer() {
             <LogoMark className="h-10 w-auto sm:h-12" />
 
             <p className="mt-6 max-w-sm font-display text-3xl font-bold uppercase leading-[1.02] sm:text-4xl">
-              Built in Durban.<br />Worn everywhere.
+              IF YOU KNOW YOU'RE ALREADY 1 OF US.<br />NOT FOR THE FA!NT-HEARTED.
             </p>
             <div className="mt-8 space-y-3 text-sm text-muted-foreground">
               <p className="flex items-center gap-3">
