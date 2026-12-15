@@ -35,7 +35,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { catalog } = useStore();
-  const heroImage = `${import.meta.env.BASE_URL}hero.webp`;
+  const heroImage = `${import.meta.env.BASE_URL}ILMB.mp4`;
   const videoSource = `${import.meta.env.BASE_URL}video.mp4`;
 
   // Items with "New" badge or recent creations
