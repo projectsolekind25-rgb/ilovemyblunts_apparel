@@ -35,7 +35,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { catalog } = useStore();
-  const heroVideo = `${import.meta.env.BASE_URL}ILMB.mp4`;
+  const heroVideo = `${import.meta.env.BASE_URL}ILMB2.mp4`;
   const videoSource = `${import.meta.env.BASE_URL}video.mp4`;
 
   // Items with "New" badge or recent creations
