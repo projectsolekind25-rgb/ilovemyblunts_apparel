@@ -35,7 +35,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { catalog } = useStore();
-  const heroImage = `${import.meta.env.BASE_URL}ILMB.mp4`;
+  const heroVideo = `${import.meta.env.BASE_URL}ILMB.mp4`;
   const videoSource = `${import.meta.env.BASE_URL}video.mp4`;
 
   // Items with "New" badge or recent creations
@@ -48,13 +48,17 @@ function Index() {
     <div className="space-y-16 pb-24 sm:space-y-24 sm:pb-32">
       {/* Hero section: stretches full height down the screen */}
       <section className="relative flex h-[100svh] min-h-[100svh] flex-col justify-end overflow-hidden bg-hero text-white">
-        <img
-          src={heroImage}
-          alt="ILoveMyBlunts campaign hero"
-          className="absolute inset-0 h-full w-full object-cover object-center"
-          loading="eager"
-          decoding="async"
-        />
+        <video
+  autoPlay
+  muted
+  loop
+  playsInline
+  preload="auto"
+  poster={`${import.meta.env.BASE_URL}hero-poster.jpg`}
+  className="absolute inset-0 h-full w-full object-cover object-center"
+>
+  <source src={heroVideo} type="video/mp4" />
+</video>
         <div className="absolute inset-0 hero-shade" />
 
         <div className="relative mx-auto w-full max-w-7xl px-4 pb-12 sm:px-6 sm:pb-16 lg:px-8 lg:pb-20">
