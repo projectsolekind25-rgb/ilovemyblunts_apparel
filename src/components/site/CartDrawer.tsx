@@ -2,12 +2,12 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Minus, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatPrice, products } from "@/data/products";
+import { formatPrice } from "@/data/products";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export function CartDrawer() {
-  const { cartOpen, setCartOpen, lines, setQty, remove, subtotal } = useStore();
+  const { cartOpen, setCartOpen, lines, setQty, remove, subtotal, catalog } = useStore();
   const [promo, setPromo] = useState("");
   const [applied, setApplied] = useState(0);
   const shipping = subtotal > 1500 || subtotal === 0 ? 0 : 95;
@@ -48,27 +48,52 @@ export function CartDrawer() {
           ) : (
             <ul className="divide-y divide-border">
               {lines.map((line) => {
-                const product = products.find((item) => item.id === line.id);
+                const product = catalog.find((item) => item.id === line.id);
                 if (!product) return null;
                 return (
                   <li key={`${line.id}-${line.size}`} className="flex gap-4 py-6">
                     <Link to="/product/$slug" params={{ slug: product.slug }} onClick={() => setCartOpen(false)}>
-                      <img src={product.images[0] ?? ""} alt={product.name} loading="lazy" className="h-28 w-20 rounded-md bg-surface object-cover" />
+                      <img
+                        src={product.images[0] || ""}
+                        alt={product.name}
+                        loading="lazy"
+                        className="h-28 w-20 rounded-md bg-surface object-cover"
+                      />
                     </Link>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{product.name}</p>
                       <p className="mt-1 text-xs text-muted-foreground">Size {line.size}</p>
                       <div className="mt-4 flex items-center gap-3">
                         <div className="flex items-center rounded-full border border-border">
-                          <Button type="button" variant="ghost" size="icon" aria-label="Decrease quantity" className="h-9 w-9" onClick={() => setQty(line.id, line.size, line.qty - 1)}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Decrease quantity"
+                            className="h-9 w-9"
+                            onClick={() => setQty(line.id, line.size, line.qty - 1)}
+                          >
                             <Minus className="h-3.5 w-3.5" />
                           </Button>
                           <span className="w-6 text-center text-sm">{line.qty}</span>
-                          <Button type="button" variant="ghost" size="icon" aria-label="Increase quantity" className="h-9 w-9" onClick={() => setQty(line.id, line.size, line.qty + 1)}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Increase quantity"
+                            className="h-9 w-9"
+                            onClick={() => setQty(line.id, line.size, line.qty + 1)}
+                          >
                             <Plus className="h-3.5 w-3.5" />
                           </Button>
                         </div>
-                        <Button type="button" variant="link" size="sm" onClick={() => remove(line.id, line.size)} className="h-auto px-0 text-muted-foreground">
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="sm"
+                          onClick={() => remove(line.id, line.size)}
+                          className="h-auto px-0 text-muted-foreground"
+                        >
                           Remove
                         </Button>
                       </div>
@@ -109,7 +134,6 @@ export function CartDrawer() {
             <Button asChild className="mt-5 w-full">
               <Link to="/checkout" onClick={() => setCartOpen(false)}>Continue to checkout</Link>
             </Button>
-            <p className="mt-3 text-center text-[10px] text-muted-foreground">Preview only — no payment is taken.</p>
           </div>
         )}
       </aside>
