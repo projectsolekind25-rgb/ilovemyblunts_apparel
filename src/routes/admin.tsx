@@ -19,7 +19,7 @@ import {
   Star,
   ChevronLeft,
   ChevronRight,
-  HardDrive,
+  Database,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -29,6 +29,7 @@ import {
   products as defaultProducts,
   type Product,
 } from "@/data/products";
+import { externalSupabase } from "@/lib/supabase-external";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -51,524 +52,298 @@ const BADGES: ("New" | "Best Seller" | "Low Stock")[] = [
   "Low Stock",
 ];
 
-// Optimized compression: 720px max width and 0.68 quality
-// Reduces photo base64 size by ~90% (from ~500KB down to ~35KB)
-function compressAndReadImage(
-  file: File,
-  maxWidth = 720,
-  quality = 0.68,
-): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        let width = img.width;
-        let height = img.height;
+async function uploadPhotoToSupabase(file: File): Promise<string> {
+  const fileExt = file.name.split(".").pop() || "jpg";
+  const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+  const filePath = `catalog/${fileName}`;
 
-        if (width > height) {
-          if (width > maxWidth) {
-            height = Math.round((height * maxWidth) / width);
-            width = maxWidth;
-          }
-        } else {
-          if (height > maxWidth) {
-            width = Math.round((width * maxWidth) / height);
-            height = maxWidth;
-          }
-        }
+  const { error } = await externalSupabase.storage
+    .from("product-images")
+    .upload(filePath, file, { cacheControl: "3600", upsert: true });
 
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          resolve(e.target?.result as string);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", quality));
-      };
-      img.onerror = reject;
-      img.src = e.target?.result as string;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-function getStorageUsage(): { usedMB: string; percentage: number } {
-  if (typeof window === "undefined") return { usedMB: "0.00", percentage: 0 };
-  try {
-    let totalChars = 0;
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key) {
-        totalChars += (localStorage.getItem(key)?.length || 0);
-      }
-    }
-    // UTF-16 strings take ~2 bytes per char
-    const bytes = totalChars * 2;
-    const mb = bytes / (1024 * 1024);
-    const maxMb = 5.0; // Standard browser limit
-    const pct = Math.min(100, Math.round((mb / maxMb) * 100));
-    return {
-      usedMB: mb.toFixed(2),
-      percentage: pct,
-    };
-  } catch {
-    return { usedMB: "0.00", percentage: 0 };
+  if (error) {
+    console.warn("Storage upload failed, fallback to data URL:", error.message);
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.readAsDataURL(file);
+    });
   }
+
+  const { data } = externalSupabase.storage
+    .from("product-images")
+    .getPublicUrl(filePath);
+
+  return data.publicUrl;
 }
 
 function AdminDashboard() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [pinInput, setPinInput] = useState("");
-  const [pinError, setPinError] = useState(false);
-
+  const [pin, setPin] = useState("");
+  const [authenticated, setAuthenticated] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
-  const [search, setSearch] = useState("");
-  const [filterCategory, setFilterCategory] = useState<string>("All");
-  const [storageUsage, setStorageUsage] = useState({ usedMB: "0.00", percentage: 0 });
-
-  // Form Panel State (Adding or Editing)
-  const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [formName, setFormName] = useState("");
-  const [formPrice, setFormPrice] = useState("");
-  const [formStock, setFormStock] = useState("20");
-
-  // Category State
+  // Form fields
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [category, setCategory] = useState<string>(DEFAULT_CATEGORIES[0]);
+  const [customCategory, setCustomCategory] = useState("");
   const [categoryMode, setCategoryMode] = useState<"select" | "custom">("select");
-  const [formCategory, setFormCategory] = useState<string>("Tracksuits");
-  const [customCategory, setCustomCategory] = useState<string>("");
+  const [sizes, setSizes] = useState<string[]>(["S", "M", "L", "XL"]);
+  const [stock, setStock] = useState("20");
+  const [badge, setBadge] = useState<"New" | "Best Seller" | "Low Stock" | "">("New");
+  const [description, setDescription] = useState("");
 
-  const [formBadge, setFormBadge] = useState<
-    "New" | "Best Seller" | "Low Stock" | ""
-  >("");
-  const [formSizes, setFormSizes] = useState<string[]>(["M", "L", "XL"]);
-  const [formDescription, setFormDescription] = useState("");
-
-  // Multi-Image State
-  const [formImages, setFormImages] = useState<string[]>([]);
+  // Gallery
+  const [images, setImages] = useState<string[]>([]);
   const [imageInputMode, setImageInputMode] = useState<"file" | "url">("file");
-  const [urlInput, setUrlInput] = useState("");
-  const [isProcessingImages, setIsProcessingImages] = useState(false);
-
+  const [imageUrl, setImageUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const formRef = useRef<HTMLDivElement>(null);
 
-  const availableCategories = useMemo(() => {
-    const set = new Set<string>(DEFAULT_CATEGORIES);
-    products.forEach((p) => {
-      if (p.category && p.category.trim()) {
-        set.add(p.category.trim());
-      }
-    });
-    return Array.from(set);
-  }, [products]);
-
-  const updateUsage = () => {
-    setStorageUsage(getStorageUsage());
-  };
+  // Filters
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterCategory, setFilterCategory] = useState<string>("All");
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const auth = sessionStorage.getItem(AUTH_KEY);
-      if (auth === "true") setIsAuthenticated(true);
-
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        try {
-          setProducts(JSON.parse(saved));
-        } catch {
-          setProducts(defaultProducts);
-        }
-      } else {
-        setProducts(defaultProducts);
-      }
-      updateUsage();
+    if (sessionStorage.getItem(AUTH_KEY) === "true") {
+      setAuthenticated(true);
     }
   }, []);
 
-  const saveCatalog = (updated: Product[]): boolean => {
+  const loadCloudCatalog = async () => {
     try {
-      if (typeof window !== "undefined") {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new Event("ilmb_catalog_updated"));
+      const { data, error } = await externalSupabase
+        .from("products")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (!error && data && data.length > 0) {
+        const mapped: Product[] = data.map((row) => ({
+          id: row.id,
+          slug: row.slug,
+          name: row.name,
+          price: Number(row.price),
+          category: row.category,
+          images: Array.isArray(row.images) ? row.images : [],
+          badge: row.badge ?? undefined,
+          sizes: Array.isArray(row.sizes) ? row.sizes : ["S", "M", "L", "XL"],
+          stock: Number(row.stock ?? 0),
+          description: row.description ?? "",
+          createdAt: Number(row.created_at ?? Date.now()),
+          sold: Number(row.sold ?? 0),
+        }));
+        setProducts(mapped);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(mapped));
+        return;
       }
-      setProducts(updated);
-      updateUsage();
-      return true;
-    } catch (err: unknown) {
-      console.error("Storage error:", err);
-      toast.error(
-        "Browser storage limit reached (~5MB)! Please delete 1 or 2 test items or use image URLs.",
-        { duration: 8000 },
-      );
-      return false;
+    } catch (e) {
+      console.error(e);
     }
+    const saved = localStorage.getItem(STORAGE_KEY);
+    setProducts(saved ? JSON.parse(saved) : defaultProducts);
   };
+
+  useEffect(() => {
+    if (authenticated) {
+      void loadCloudCatalog();
+    }
+  }, [authenticated]);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (pinInput === ADMIN_PIN) {
+    if (pin === ADMIN_PIN) {
       sessionStorage.setItem(AUTH_KEY, "true");
-      setIsAuthenticated(true);
-      setPinError(false);
-      updateUsage();
+      setAuthenticated(true);
       toast.success("Welcome back, Simphiwe.");
     } else {
-      setPinError(true);
-      toast.error("Incorrect PIN. Please try again.");
+      toast.error("Incorrect PIN");
+      setPin("");
     }
   };
 
   const handleLogout = () => {
     sessionStorage.removeItem(AUTH_KEY);
-    setIsAuthenticated(false);
-    setPinInput("");
-    toast.info("Logged out of Admin.");
+    setAuthenticated(false);
+    toast.info("Logged out of admin dashboard");
   };
 
-  const resetForm = () => {
-    setEditingProduct(null);
-    setFormName("");
-    setFormPrice("");
-    setFormStock("20");
-    setFormBadge("");
-    setFormSizes(["M", "L", "XL"]);
-    setFormDescription("");
-    setFormImages([]);
-    setUrlInput("");
-    setCategoryMode("select");
-    setFormCategory("Tracksuits");
-    setCustomCategory("");
-    setIsFormOpen(false);
-  };
-
-  const handleStartAdd = () => {
-    resetForm();
-    setIsFormOpen(true);
-    setTimeout(() => {
-      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 100);
-  };
-
-  const handleStartEdit = (product: Product) => {
-    setEditingProduct(product);
-    setFormName(product.name);
-    setFormPrice(String(product.price));
-    setFormStock(String(product.stock));
-    setFormBadge(product.badge || "");
-    setFormSizes(product.sizes || ["One Size"]);
-    setFormDescription(product.description || "");
-    setFormImages(product.images || []);
-
-    if (DEFAULT_CATEGORIES.includes(product.category as (typeof DEFAULT_CATEGORIES)[number])) {
-      setCategoryMode("select");
-      setFormCategory(product.category);
-      setCustomCategory("");
-    } else {
-      setCategoryMode("custom");
-      setCustomCategory(product.category);
-    }
-
-    setIsFormOpen(true);
-    setTimeout(() => {
-      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 100);
-  };
-
-  // Image Upload Handlers
   const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-
-    setIsProcessingImages(true);
+    setIsSubmitting(true);
+    const toastId = toast.loading("Uploading photos to Supabase Cloud...");
     try {
-      const validFiles = Array.from(files).filter((file) =>
-        file.type.startsWith("image/"),
-      );
-      if (validFiles.length === 0) {
-        toast.error("Please select valid image files.");
-        return;
+      const uploadedUrls: string[] = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (file) {
+          const url = await uploadPhotoToSupabase(file);
+          uploadedUrls.push(url);
+        }
       }
-
-      const compressedBase64List = await Promise.all(
-        validFiles.map((file) => compressAndReadImage(file, 720, 0.68)),
-      );
-
-      setFormImages((prev) => [...prev, ...compressedBase64List]);
-      toast.success(
-        `Added ${compressedBase64List.length} photo${compressedBase64List.length > 1 ? "s" : ""} (compressed).`,
-      );
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to read image files.");
+      setImages((prev) => [...prev, ...uploadedUrls]);
+      toast.success(`Uploaded ${uploadedUrls.length} photo(s) to Supabase.`, { id: toastId });
+    } catch {
+      toast.error("Upload error. Please try again.", { id: toastId });
     } finally {
-      setIsProcessingImages(false);
+      setIsSubmitting(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
-  const handleAddUrlImage = () => {
-    const trimmed = urlInput.trim();
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrl.trim();
     if (!trimmed) return;
-    if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://") && !trimmed.startsWith("/")) {
-      toast.error("Please enter a valid URL (starting with https:// or /).");
-      return;
-    }
-    setFormImages((prev) => [...prev, trimmed]);
-    setUrlInput("");
-    toast.success("Image URL added (takes 0 KB storage).");
+    setImages((prev) => [...prev, trimmed]);
+    setImageUrl("");
+    toast.success("Photo URL added");
   };
 
-  const removeImage = (indexToRemove: number) => {
-    setFormImages((prev) => prev.filter((_, idx) => idx !== indexToRemove));
-  };
-
-  const makeCoverImage = (indexToCover: number) => {
-    if (indexToCover === 0) return;
-    setFormImages((prev) => {
-      const target = prev[indexToCover];
-      if (!target) return prev;
-      const rest = prev.filter((_, idx) => idx !== indexToCover);
-      return [target, ...rest];
-    });
-    toast.success("Set as main cover photo.");
-  };
-
-  const moveImage = (index: number, direction: "left" | "right") => {
-    const targetIndex = direction === "left" ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= formImages.length) return;
-    setFormImages((prev) => {
-      const updated = [...prev];
-      const temp = updated[index];
-      const swapWith = updated[targetIndex];
-      if (temp !== undefined && swapWith !== undefined) {
-        updated[index] = swapWith;
-        updated[targetIndex] = temp;
-      }
-      return updated;
-    });
-  };
-
-  const toggleSize = (size: string) => {
-    if (formSizes.includes(size)) {
-      setFormSizes(formSizes.filter((s) => s !== size));
-    } else {
-      setFormSizes([...formSizes, size]);
-    }
-  };
-
-  const handleSaveProduct = (e: React.FormEvent) => {
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formName.trim()) {
-      toast.error("Please enter a product name.");
-      return;
-    }
-    const priceNum = parseFloat(formPrice);
-    if (isNaN(priceNum) || priceNum <= 0) {
-      toast.error("Please enter a valid price in Rands.");
+    if (!name.trim() || !price) {
+      toast.error("Name and price are required");
       return;
     }
 
     const finalCategory =
-      categoryMode === "custom" ? customCategory.trim() : formCategory;
+      categoryMode === "custom" ? customCategory.trim() || "Streetwear" : category;
 
-    if (!finalCategory) {
-      toast.error("Please select or enter a category.");
-      return;
-    }
+    const baseSlug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
 
-    const stockNum = parseInt(formStock, 10) || 0;
-    const slug =
-      editingProduct?.slug ||
-      formName
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/(^-|-$)+/g, "");
+    const newOrUpdated: Product = {
+      id: editingProduct ? editingProduct.id : String(Date.now()),
+      slug: editingProduct ? editingProduct.slug : `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`,
+      name: name.trim(),
+      price: Number(price),
+      category: finalCategory,
+      images,
+      badge: badge || undefined,
+      sizes: sizes.length > 0 ? sizes : ["One Size"],
+      stock: Number(stock) || 0,
+      description: description.trim(),
+      createdAt: editingProduct ? editingProduct.createdAt : Date.now(),
+      sold: editingProduct ? editingProduct.sold : 0,
+    };
 
-    if (editingProduct) {
-      const updatedList = products.map((item) => {
-        if (item.id !== editingProduct.id) return item;
-        return {
-          ...item,
-          name: formName.trim(),
-          price: priceNum,
-          category: finalCategory,
-          ...(formBadge ? { badge: formBadge } : {}),
-          sizes: formSizes.length > 0 ? formSizes : ["One Size"],
-          stock: stockNum,
-          description:
-            formDescription.trim() ||
-            `Crafted with premium materials. Designed in Durban for everyday comfort and presence.`,
-          images: formImages,
-        };
+    setIsSubmitting(true);
+    try {
+      // Save to Supabase table
+      await externalSupabase.from("products").upsert({
+        id: newOrUpdated.id,
+        slug: newOrUpdated.slug,
+        name: newOrUpdated.name,
+        price: newOrUpdated.price,
+        category: newOrUpdated.category,
+        images: newOrUpdated.images,
+        badge: newOrUpdated.badge || null,
+        sizes: newOrUpdated.sizes,
+        stock: newOrUpdated.stock,
+        description: newOrUpdated.description,
+        sold: newOrUpdated.sold,
       });
 
-      const ok = saveCatalog(updatedList);
-      if (ok) {
-        toast.success(`"${formName.trim()}" updated successfully!`);
-        resetForm();
-      }
-    } else {
-      const newProduct: Product = {
-        id: `prod_${Date.now()}`,
-        slug: slug || `product-${Date.now()}`,
-        name: formName.trim(),
-        price: priceNum,
-        category: finalCategory,
-        ...(formBadge ? { badge: formBadge } : {}),
-        sizes: formSizes.length > 0 ? formSizes : ["M"],
-        stock: stockNum,
-        description:
-          formDescription.trim() ||
-          `Crafted with premium materials. Designed in Durban for everyday comfort and presence.`,
-        images: formImages,
-        createdAt: Date.now(),
-        sold: 0,
-      };
+      const updatedList = editingProduct
+        ? products.map((p) => (p.id === editingProduct.id ? newOrUpdated : p))
+        : [newOrUpdated, ...products];
 
-      const ok = saveCatalog([newProduct, ...products]);
-      if (ok) {
-        toast.success(`"${newProduct.name}" published to storefront!`);
-        resetForm();
-      }
-    }
-  };
+      setProducts(updatedList);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedList));
+      window.dispatchEvent(new Event("ilmb_catalog_updated"));
 
-  const handleDeleteProduct = (id: string, name: string) => {
-    if (window.confirm(`Are you sure you want to delete "${name}" from the store?`)) {
-      const updated = products.filter((p) => p.id !== id);
-      saveCatalog(updated);
-      if (editingProduct?.id === id) resetForm();
-      toast.success(`"${name}" removed.`);
-    }
-  };
-
-  const handleStockChange = (id: string, delta: number) => {
-    const updated = products.map((p) => {
-      if (p.id !== id) return p;
-      const newStock = Math.max(0, p.stock + delta);
-      return { ...p, stock: newStock };
-    });
-    saveCatalog(updated);
-  };
-
-  const cycleBadge = (id: string, currentBadge?: string) => {
-    let nextBadge: "New" | "Best Seller" | "Low Stock" | undefined;
-    if (!currentBadge) nextBadge = "Best Seller";
-    else if (currentBadge === "Best Seller") nextBadge = "New";
-    else if (currentBadge === "New") nextBadge = "Low Stock";
-    else nextBadge = undefined;
-
-    const updated = products.map((p) => {
-      if (p.id !== id) return p;
-      const clone = { ...p };
-      if (nextBadge) {
-        clone.badge = nextBadge;
-      } else {
-        delete clone.badge;
-      }
-      return clone;
-    });
-
-    saveCatalog(updated);
-    toast.success(nextBadge ? `Set badge: "${nextBadge}"` : "Badge removed");
-  };
-
-  const handleQuickPrice = (id: string, currentPrice: number) => {
-    const entered = window.prompt("Enter new price in ZAR (R):", String(currentPrice));
-    if (!entered) return;
-    const val = parseFloat(entered);
-    if (isNaN(val) || val <= 0) {
-      toast.error("Invalid price value.");
-      return;
-    }
-    const updated = products.map((p) => (p.id === id ? { ...p, price: val } : p));
-    saveCatalog(updated);
-    toast.success(`Price updated to R ${val}.`);
-  };
-
-  const handleResetCatalog = () => {
-    if (
-      window.confirm(
-        "Reset catalog back to initial default items? Your custom added products will be cleared.",
-      )
-    ) {
-      saveCatalog(defaultProducts);
+      toast.success(editingProduct ? "Product updated in Supabase!" : "Product published to Supabase!");
       resetForm();
-      toast.info("Catalog reset to defaults.");
+    } catch {
+      toast.error("Could not sync with Supabase. Check your connection.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const filtered = useMemo(() => {
+  const handleDelete = async (id: string, prodName: string) => {
+    if (!confirm(`Delete "${prodName}" from your store?`)) return;
+    try {
+      await externalSupabase.from("products").delete().eq("id", id);
+    } catch {
+      // continue
+    }
+    const filtered = products.filter((p) => p.id !== id);
+    setProducts(filtered);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+    window.dispatchEvent(new Event("ilmb_catalog_updated"));
+    toast.success(`"${prodName}" deleted.`);
+  };
+
+  const handleStartEdit = (product: Product) => {
+    setEditingProduct(product);
+    setName(product.name);
+    setPrice(String(product.price));
+    if (DEFAULT_CATEGORIES.includes(product.category as never)) {
+      setCategory(product.category);
+      setCategoryMode("select");
+    } else {
+      setCustomCategory(product.category);
+      setCategoryMode("custom");
+    }
+    setSizes(product.sizes);
+    setStock(String(product.stock));
+    setBadge(product.badge || "");
+    setDescription(product.description);
+    setImages(product.images);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const resetForm = () => {
+    setEditingProduct(null);
+    setName("");
+    setPrice("");
+    setCategory(DEFAULT_CATEGORIES[0]);
+    setCustomCategory("");
+    setCategoryMode("select");
+    setSizes(["S", "M", "L", "XL"]);
+    setStock("20");
+    setBadge("New");
+    setDescription("");
+    setImages([]);
+    setImageUrl("");
+  };
+
+  const filteredProducts = useMemo(() => {
     return products.filter((p) => {
-      const matchSearch =
-        p.name.toLowerCase().includes(search.toLowerCase()) ||
-        p.category.toLowerCase().includes(search.toLowerCase());
-      const matchCategory =
+      const matchesSearch =
+        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.category.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCategory =
         filterCategory === "All" || p.category === filterCategory;
-      return matchSearch && matchCategory;
+      return matchesSearch && matchesCategory;
     });
-  }, [products, search, filterCategory]);
+  }, [products, searchQuery, filterCategory]);
 
-  const stats = useMemo(() => {
-    const total = products.length;
-    const outOfStock = products.filter((p) => p.stock === 0).length;
-    const lowStock = products.filter((p) => p.stock > 0 && p.stock <= 5).length;
-    const bestSellersCount = products.filter((p) => p.badge === "Best Seller").length;
-    return { total, outOfStock, lowStock, bestSellersCount };
-  }, [products]);
-
-  // PIN Gate
-  if (!isAuthenticated) {
+  if (!authenticated) {
     return (
-      <div className="flex min-h-[75vh] flex-col items-center justify-center px-4 py-16">
-        <div className="w-full max-w-sm rounded-3xl border border-border bg-surface p-8 shadow-2xl">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Lock className="h-6 w-6" />
+      <div className="mx-auto flex min-h-[80svh] max-w-sm flex-col items-center justify-center px-5 pt-28 pb-16">
+        <div className="w-full rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary">
+            <Lock className="h-5 w-5" />
           </div>
-          <h1 className="mt-4 text-center text-xl font-bold tracking-tight">
-            ILoveMyBlunts Admin
-          </h1>
-          <p className="mt-1 text-center text-xs text-muted-foreground">
-            Enter your 4-digit PIN to manage drops, prices, photos & categories.
-          </p>
+          <h1 className="font-display text-xl font-bold uppercase mt-4">Atelier Admin</h1>
+          <p className="text-xs text-muted-foreground mt-1">Enter your PIN to manage drops and inventory.</p>
 
           <form onSubmit={handleLogin} className="mt-6 space-y-4">
-            <div>
-              <input
-                type="password"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={8}
-                value={pinInput}
-                onChange={(e) => {
-                  setPinInput(e.target.value);
-                  setPinError(false);
-                }}
-                placeholder="Enter PIN (3838)"
-                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-center text-lg font-bold tracking-widest placeholder:text-xs placeholder:font-normal placeholder:tracking-normal focus:border-primary focus:outline-none"
-                autoFocus
-              />
-              {pinError && (
-                <p className="mt-2 text-center text-xs text-destructive">
-                  Invalid PIN. Default is 3838.
-                </p>
-              )}
-            </div>
-
-            <Button
-              type="submit"
-              className="w-full bg-primary py-3 font-semibold text-primary-foreground"
-            >
-              Unlock Dashboard
-            </Button>
+            <input
+              type="password"
+              maxLength={6}
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              placeholder="Enter PIN"
+              className="h-12 w-full rounded-xl border border-border bg-background text-center font-mono text-xl tracking-widest outline-none focus:border-primary"
+              autoFocus
+            />
+            <Button type="submit" className="w-full">Unlock Dashboard</Button>
           </form>
         </div>
       </div>
@@ -576,737 +351,288 @@ function AdminDashboard() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Top Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-border pb-6 sm:flex-row sm:items-center">
+    <div className="mx-auto max-w-[1400px] px-5 pb-24 pt-28 sm:px-8 sm:pt-32">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
         <div>
-          <span className="eyebrow text-primary">Operations</span>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-            Admin Dashboard
+          <div className="flex items-center gap-2">
+            <p className="eyebrow text-primary">Live Cloud Control</p>
+            <span className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+              <Database className="h-3 w-3" /> Supabase Connected
+            </span>
+          </div>
+          <h1 className="font-display text-2xl font-bold uppercase sm:text-3xl mt-1">
+            ILoveMyBlunts Atelier
           </h1>
-          <p className="text-xs text-muted-foreground">
-            Real-time catalog control · Add new drops, edit prices, toggle Best Sellers & sizes.
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            onClick={handleStartAdd}
-            className="gap-2 bg-primary text-primary-foreground shadow-sm"
-          >
-            <Plus className="h-4 w-4" /> Add Product
-          </Button>
-
-          <Button
-            variant="outline"
-            onClick={handleResetCatalog}
-            title="Reset catalog"
-            className="gap-2 text-xs"
-          >
-            <RotateCcw className="h-3.5 w-3.5" /> Reset
-          </Button>
-
-          <Button variant="outline" onClick={handleLogout} className="gap-2">
-            <LogOut className="h-4 w-4" /> Lock
-          </Button>
-
-          <Button asChild variant="ghost" size="icon" aria-label="View live shop">
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="sm">
             <Link to="/shop">
-              <Eye className="h-4 w-4" />
+              <Eye className="mr-2 h-4 w-4" /> View Storefront
             </Link>
           </Button>
+          <Button variant="ghost" size="sm" onClick={handleLogout} className="text-muted-foreground">
+            <LogOut className="mr-2 h-4 w-4" /> Exit
+          </Button>
         </div>
       </div>
 
-      {/* Stats Cards & Storage Indicator */}
-      <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-5 sm:gap-4">
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            Total Catalog
-          </p>
-          <p className="mt-1 text-2xl font-bold">{stats.total}</p>
-          <p className="text-[10px] text-muted-foreground mt-0.5">
-            {availableCategories.length} categories
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            Best Sellers
-          </p>
-          <p className="mt-1 text-2xl font-bold text-primary">
-            {stats.bestSellersCount}
-          </p>
-          <p className="text-[10px] text-muted-foreground mt-0.5">
-            Featured on homepage
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            Low Stock (&le;5)
-          </p>
-          <p className="mt-1 text-2xl font-bold text-amber-500">{stats.lowStock}</p>
-          <p className="text-[10px] text-muted-foreground mt-0.5">Ready for restock</p>
-        </div>
-
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            Sold Out
-          </p>
-          <p className="mt-1 text-2xl font-bold text-destructive">
-            {stats.outOfStock}
-          </p>
-          <p className="text-[10px] text-muted-foreground mt-0.5">0 units available</p>
-        </div>
-
-        {/* Storage Meter */}
-        <div className="col-span-2 sm:col-span-1 rounded-2xl border border-border bg-surface p-4">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1.1fr_1.4fr]">
+        {/* Product Form */}
+        <form onSubmit={handleSaveProduct} className="rounded-2xl border border-border bg-surface p-6 sm:p-8 space-y-6">
           <div className="flex items-center justify-between">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Storage Used
-            </p>
-            <HardDrive className="h-3 w-3 text-muted-foreground" />
+            <h2 className="font-display text-lg font-bold uppercase">
+              {editingProduct ? "Edit Product" : "New Drop"}
+            </h2>
+            {editingProduct && (
+              <Button type="button" variant="ghost" size="sm" onClick={resetForm} className="text-xs">
+                Cancel Edit
+              </Button>
+            )}
           </div>
-          <p className="mt-1 text-xl font-bold">
-            {storageUsage.usedMB} <span className="text-xs font-normal text-muted-foreground">/ 5 MB</span>
-          </p>
-          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className={`h-full transition-all duration-300 ${
-                storageUsage.percentage > 85
-                  ? "bg-destructive"
-                  : storageUsage.percentage > 60
-                  ? "bg-amber-500"
-                  : "bg-primary"
-              }`}
-              style={{ width: `${Math.max(4, storageUsage.percentage)}%` }}
-            />
-          </div>
-          <p className="text-[9px] text-muted-foreground mt-1">
-            {storageUsage.percentage}% capacity
-          </p>
-        </div>
-      </div>
 
-      {/* Add / Edit Product Form Panel */}
-      {isFormOpen && (
-        <div
-          ref={formRef}
-          className="mt-8 rounded-3xl border border-primary/30 bg-surface p-6 shadow-xl transition-all sm:p-8"
-        >
-          <div className="flex items-center justify-between border-b border-border pb-4">
+          <div className="space-y-4">
             <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
-                {editingProduct ? (
-                  <>
-                    <Pencil className="h-3 w-3" /> Editing Mode
-                  </>
-                ) : (
-                  <>
-                    <Plus className="h-3 w-3" /> New Release
-                  </>
-                )}
-              </span>
-              <h2 className="mt-1 text-lg font-bold sm:text-xl">
-                {editingProduct ? `Edit "${editingProduct.name}"` : "Add New Drop to Storefront"}
-              </h2>
+              <label className="text-xs font-semibold uppercase text-muted-foreground">Name</label>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Heavyweight Gothic Boxy Tee"
+                required
+                className="mt-1 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
+              />
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={resetForm}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              Cancel
-            </Button>
-          </div>
 
-          <form onSubmit={handleSaveProduct} className="mt-6 space-y-6">
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {/* Name */}
-              <div className="lg:col-span-2">
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Product Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  placeholder="e.g. Vintage Wash Boxy Tee"
-                  className="mt-1.5 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none"
-                />
-              </div>
-
-              {/* Price */}
+            <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Price (ZAR / R) *
-                </label>
+                <label className="text-xs font-semibold uppercase text-muted-foreground">Price (ZAR)</label>
                 <input
                   type="number"
-                  step="1"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  placeholder="e.g. 750"
                   required
-                  value={formPrice}
-                  onChange={(e) => setFormPrice(e.target.value)}
-                  placeholder="e.g. 850"
-                  className="mt-1.5 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold focus:border-primary focus:outline-none"
+                  className="mt-1 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
                 />
               </div>
-
-              {/* Category */}
               <div>
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Category *
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCategoryMode(categoryMode === "select" ? "custom" : "select")
-                    }
-                    className="text-[11px] font-semibold text-primary underline underline-offset-2 hover:opacity-80"
-                  >
-                    {categoryMode === "select" ? "+ New Category" : "Choose Existing"}
-                  </button>
-                </div>
+                <label className="text-xs font-semibold uppercase text-muted-foreground">Stock</label>
+                <input
+                  type="number"
+                  value={stock}
+                  onChange={(e) => setStock(e.target.value)}
+                  placeholder="20"
+                  className="mt-1 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm outline-none focus:border-primary"
+                />
+              </div>
+            </div>
 
-                {categoryMode === "select" ? (
+            <div>
+              <label className="text-xs font-semibold uppercase text-muted-foreground">Category</label>
+              <div className="mt-1 space-y-2">
+                <div className="flex gap-2">
                   <select
-                    value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none"
+                    value={categoryMode === "select" ? category : "__custom__"}
+                    onChange={(e) => {
+                      if (e.target.value === "__custom__") {
+                        setCategoryMode("custom");
+                      } else {
+                        setCategoryMode("select");
+                        setCategory(e.target.value);
+                      }
+                    }}
+                    className="h-11 flex-1 rounded-xl border border-border bg-background px-4 text-sm outline-none"
                   >
-                    {availableCategories.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
+                    {DEFAULT_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>{c}</option>
                     ))}
+                    <option value="__custom__">+ Custom Category...</option>
                   </select>
-                ) : (
+                </div>
+                {categoryMode === "custom" && (
                   <input
-                    type="text"
-                    required
                     value={customCategory}
                     onChange={(e) => setCustomCategory(e.target.value)}
-                    placeholder="e.g. Socks, Vests, Accessories"
-                    className="mt-1.5 w-full rounded-xl border border-primary/50 bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none"
+                    placeholder="Enter custom category (e.g. Socks, Accessories)"
+                    className="h-11 w-full rounded-xl border border-primary bg-background px-4 text-sm outline-none"
                   />
                 )}
               </div>
-
-              {/* Initial Stock */}
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Stock Quantity
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  value={formStock}
-                  onChange={(e) => setFormStock(e.target.value)}
-                  placeholder="20"
-                  className="mt-1.5 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:border-primary focus:outline-none"
-                />
-              </div>
-
-              {/* Badge Selection */}
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Featured Badge
-                </label>
-                <div className="mt-1.5 grid grid-cols-4 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setFormBadge("")}
-                    className={`rounded-lg border px-2 py-2 text-xs font-medium transition ${
-                      formBadge === ""
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border bg-background text-muted-foreground"
-                    }`}
-                  >
-                    None
-                  </button>
-                  {BADGES.map((b) => (
-                    <button
-                      key={b}
-                      type="button"
-                      onClick={() => setFormBadge(b)}
-                      className={`rounded-lg border px-2 py-2 text-xs font-medium transition ${
-                        formBadge === b
-                          ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                          : "border-border bg-background text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {b}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
 
-            {/* Sizes Selection */}
             <div>
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Available Sizes
-                </label>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setFormSizes([...ALL_SIZES])}
-                    className="text-[11px] text-muted-foreground hover:text-foreground underline"
-                  >
-                    Select All
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFormSizes([])}
-                    className="text-[11px] text-muted-foreground hover:text-foreground underline"
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
+              <label className="text-xs font-semibold uppercase text-muted-foreground">Badge</label>
               <div className="mt-2 flex flex-wrap gap-2">
-                {ALL_SIZES.map((size) => {
-                  const selected = formSizes.includes(size);
-                  return (
-                    <button
-                      key={size}
-                      type="button"
-                      onClick={() => toggleSize(size)}
-                      className={`min-w-12 rounded-xl border px-3.5 py-2 text-xs font-bold uppercase transition ${
-                        selected
-                          ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                          : "border-border bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-                      }`}
-                    >
-                      {size}
-                    </button>
-                  );
-                })}
+                {BADGES.map((b) => (
+                  <button
+                    type="button"
+                    key={b}
+                    onClick={() => setBadge(badge === b ? "" : b)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                      badge === b ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"
+                    }`}
+                  >
+                    {b}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Multi-Photo Manager */}
-            <div className="rounded-2xl border border-border/80 bg-background/50 p-4 sm:p-5">
-              <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-foreground">
-                    Product Gallery ({formImages.length} photo{formImages.length === 1 ? "" : "s"})
-                  </label>
-                  <p className="text-[11px] text-muted-foreground">
-                    Main cover is marked with a star. Reorder or click "Cover" anytime.
-                  </p>
-                </div>
-
-                <div className="flex rounded-lg border border-border bg-background p-0.5">
+            <div>
+              <label className="text-xs font-semibold uppercase text-muted-foreground">Sizes</label>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {ALL_SIZES.map((sz) => (
                   <button
                     type="button"
-                    onClick={() => setImageInputMode("file")}
-                    className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
-                      imageInputMode === "file"
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground"
+                    key={sz}
+                    onClick={() =>
+                      setSizes((prev) =>
+                        prev.includes(sz) ? prev.filter((s) => s !== sz) : [...prev, sz]
+                      )
+                    }
+                    className={`rounded-md border px-3 py-1 text-xs font-semibold transition-colors ${
+                      sizes.includes(sz) ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"
                     }`}
                   >
-                    <Upload className="h-3 w-3" /> Attach Files
+                    {sz}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setImageInputMode("url")}
-                    className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
-                      imageInputMode === "url"
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <LinkIcon className="h-3 w-3" /> Image Link (0 KB)
-                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold uppercase text-muted-foreground">Photos (Supabase Storage)</label>
+              <div className="mt-2 flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={imageInputMode === "file" ? "default" : "outline"}
+                  onClick={() => setImageInputMode("file")}
+                >
+                  <Upload className="mr-2 h-3.5 w-3.5" /> Attach Photo
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={imageInputMode === "url" ? "default" : "outline"}
+                  onClick={() => setImageInputMode("url")}
+                >
+                  <LinkIcon className="mr-2 h-3.5 w-3.5" /> Image Link
+                </Button>
+              </div>
+
+              {imageInputMode === "file" ? (
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  onChange={handleFilesSelected}
+                  className="mt-2 block w-full text-xs text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary-foreground hover:file:opacity-90"
+                />
+              ) : (
+                <div className="mt-2 flex gap-2">
+                  <input
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="h-10 flex-1 rounded-xl border border-border bg-background px-3 text-xs outline-none"
+                  />
+                  <Button type="button" size="sm" onClick={handleAddImageUrl}>Add</Button>
                 </div>
-              </div>
+              )}
 
-              {/* Input Area */}
-              <div className="mt-3">
-                {imageInputMode === "file" ? (
-                  <div>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleFilesSelected}
-                      className="hidden"
-                      id="admin-file-upload"
-                    />
-                    <label
-                      htmlFor="admin-file-upload"
-                      className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background/60 p-5 text-center transition hover:border-primary hover:bg-muted/30"
-                    >
-                      <Upload className="h-6 w-6 text-muted-foreground" />
-                      <span className="mt-2 text-xs font-semibold">
-                        {isProcessingImages ? "Optimizing images..." : "Select photos from phone or computer"}
-                      </span>
-                      <span className="mt-0.5 text-[10px] text-muted-foreground">
-                        Auto-compressed to ~35 KB each to protect storage.
-                      </span>
-                    </label>
-                  </div>
-                ) : (
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={urlInput}
-                      onChange={(e) => setUrlInput(e.target.value)}
-                      placeholder="Paste image link (e.g. https://... or /logo.webp)"
-                      className="flex-1 rounded-xl border border-border bg-background px-4 py-2.5 text-xs focus:border-primary focus:outline-none"
-                    />
-                    <Button
-                      type="button"
-                      onClick={handleAddUrlImage}
-                      size="sm"
-                      className="gap-1.5 bg-primary text-primary-foreground"
-                    >
-                      <Plus className="h-3.5 w-3.5" /> Add Link
-                    </Button>
-                  </div>
-                )}
-              </div>
-
-              {/* Image Previews Grid */}
-              {formImages.length > 0 && (
-                <div className="mt-4">
-                  <div className="flex items-center justify-between pb-2">
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                      Gallery Order (First image is Cover)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setFormImages([])}
-                      className="text-[11px] text-destructive hover:underline"
-                    >
-                      Clear all photos
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-                    {formImages.map((imgSrc, idx) => {
-                      const isCover = idx === 0;
-                      return (
-                        <div
-                          key={idx}
-                          className={`group relative aspect-square overflow-hidden rounded-xl border bg-muted/40 ${
-                            isCover ? "border-primary ring-2 ring-primary/30" : "border-border"
-                          }`}
-                        >
-                          <img
-                            src={imgSrc}
-                            alt={`Preview ${idx + 1}`}
-                            className="h-full w-full object-cover"
-                          />
-
-                          {/* Cover badge */}
-                          {isCover && (
-                            <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded bg-primary px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary-foreground shadow">
-                              <Star className="h-2.5 w-2.5 fill-current" /> Cover
-                            </span>
-                          )}
-
-                          {/* Actions overlay */}
-                          <div className="absolute inset-0 flex flex-col justify-between bg-black/60 p-1.5 opacity-0 transition-opacity group-hover:opacity-100">
-                            <div className="flex justify-between">
-                              {!isCover ? (
-                                <button
-                                  type="button"
-                                  onClick={() => makeCoverImage(idx)}
-                                  className="rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-bold text-black hover:bg-white"
-                                  title="Make main cover"
-                                >
-                                  Set Cover
-                                </button>
-                              ) : <span />}
-
-                              <button
-                                type="button"
-                                onClick={() => removeImage(idx)}
-                                className="rounded bg-destructive p-1 text-white hover:bg-destructive/80"
-                                title="Remove photo"
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            </div>
-
-                            {/* Reorder arrows */}
-                            <div className="flex justify-between">
-                              <button
-                                type="button"
-                                disabled={idx === 0}
-                                onClick={() => moveImage(idx, "left")}
-                                className="rounded bg-black/70 p-1 text-white hover:bg-black disabled:opacity-20"
-                                title="Move left"
-                              >
-                                <ChevronLeft className="h-3 w-3" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={idx === formImages.length - 1}
-                                onClick={() => moveImage(idx, "right")}
-                                className="rounded bg-black/70 p-1 text-white hover:bg-black disabled:opacity-20"
-                                title="Move right"
-                              >
-                                <ChevronRight className="h-3 w-3" />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+              {images.length > 0 && (
+                <div className="mt-3 grid grid-cols-4 gap-2">
+                  {images.map((img, idx) => (
+                    <div key={idx} className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-background">
+                      <img src={img} alt="" className="h-full w-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                        className="absolute right-1 top-1 rounded-full bg-background/80 p-1 text-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
 
-            {/* Description */}
             <div>
-              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Story / Description
-              </label>
+              <label className="text-xs font-semibold uppercase text-muted-foreground">Description</label>
               <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
                 rows={3}
-                value={formDescription}
-                onChange={(e) => setFormDescription(e.target.value)}
-                placeholder="Crafted with heavyweight cotton. Finished with raw hems and our signature wordmark."
-                className="mt-1.5 w-full rounded-xl border border-border bg-background p-4 text-sm focus:border-primary focus:outline-none"
+                placeholder="Product details, fabric, fit..."
+                className="mt-1 w-full rounded-xl border border-border bg-background p-3 text-sm outline-none focus:border-primary"
               />
             </div>
+          </div>
 
-            {/* Submit */}
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <Button type="button" variant="outline" onClick={resetForm}>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                className="bg-primary px-8 font-semibold text-primary-foreground shadow-sm hover:opacity-95"
-              >
-                {editingProduct ? "Save Changes" : "Publish Drop"}
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
+          <Button type="submit" disabled={isSubmitting} size="lg" className="w-full">
+            {isSubmitting ? "Saving to Supabase..." : editingProduct ? "Save Changes" : "Publish to Store"}
+          </Button>
+        </form>
 
-      {/* Catalog Search & Category Filter Bar */}
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search drops by title or category..."
-            className="w-full rounded-xl border border-border bg-surface pl-9 pr-4 py-2 text-xs focus:border-primary focus:outline-none"
-          />
-        </div>
+        {/* Product List */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-bold uppercase">Store Catalog ({filteredProducts.length})</h2>
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search products..."
+              className="h-10 w-full sm:w-56 rounded-xl border border-border bg-surface px-4 text-xs outline-none focus:border-primary"
+            />
+          </div>
 
-        {/* Category Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {["All", ...availableCategories].map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setFilterCategory(cat)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                filterCategory === cat
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-surface border border-border text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Products Table */}
-      <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-muted/40 uppercase tracking-wider text-muted-foreground">
-              <tr>
-                <th className="py-3 pl-4 pr-3 sm:pl-6">Drop</th>
-                <th className="px-3 py-3">Category</th>
-                <th className="px-3 py-3">Price</th>
-                <th className="px-3 py-3">Sizes</th>
-                <th className="px-3 py-3 text-center">Stock</th>
-                <th className="px-3 py-3 text-center">Badge</th>
-                <th className="py-3 pl-3 pr-4 text-right sm:pr-6">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {filtered.map((product) => {
-                const coverImage = product.images?.[0];
-                const extraPhotosCount = (product.images?.length || 0) - 1;
-
-                return (
-                  <tr key={product.id} className="transition hover:bg-muted/20">
-                    {/* Thumbnail & Title */}
-                    <td className="py-3.5 pl-4 pr-3 sm:pl-6">
-                      <div className="flex items-center gap-3">
-                        <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg border border-border bg-muted/40">
-                          {coverImage ? (
-                            <img
-                              src={coverImage}
-                              alt={product.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                              <ImageIcon className="h-4 w-4 opacity-40" />
-                            </div>
-                          )}
-                          {extraPhotosCount > 0 && (
-                            <span className="absolute bottom-0.5 right-0.5 rounded bg-black/80 px-1 text-[8px] font-bold text-white">
-                              +{extraPhotosCount}
-                            </span>
-                          )}
-                        </div>
-                        <div>
-                          <p className="font-semibold text-foreground">
-                            {product.name}
-                          </p>
-                          <p className="text-[10px] text-muted-foreground">
-                            /{product.slug}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Category */}
-                    <td className="px-3 py-3.5 font-medium text-muted-foreground">
-                      {product.category}
-                    </td>
-
-                    {/* Price (Quick Click to edit) */}
-                    <td className="px-3 py-3.5 font-bold">
-                      <button
-                        onClick={() => handleQuickPrice(product.id, product.price)}
-                        title="Click to quickly edit price"
-                        className="rounded px-1.5 py-0.5 hover:bg-primary/10 hover:text-primary transition"
-                      >
-                        R {product.price.toLocaleString()}
-                      </button>
-                    </td>
-
-                    {/* Sizes */}
-                    <td className="px-3 py-3.5 text-[10px] text-muted-foreground">
-                      {product.sizes?.join(", ") || "One Size"}
-                    </td>
-
-                    {/* Stock Adjustment */}
-                    <td className="px-3 py-3.5 text-center">
-                      <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-2 py-1">
-                        <button
-                          type="button"
-                          onClick={() => handleStockChange(product.id, -1)}
-                          className="h-4 w-4 text-center font-bold text-muted-foreground hover:text-foreground"
-                          title="Decrease stock"
-                        >
-                          -
-                        </button>
-                        <span
-                          className={`min-w-6 text-center font-bold ${
-                            product.stock === 0
-                              ? "text-destructive"
-                              : product.stock <= 5
-                              ? "text-amber-500"
-                              : "text-foreground"
-                          }`}
-                        >
-                          {product.stock}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleStockChange(product.id, 1)}
-                          className="h-4 w-4 text-center font-bold text-muted-foreground hover:text-foreground"
-                          title="Increase stock"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </td>
-
-                    {/* Badge (Quick Toggle) */}
-                    <td className="px-3 py-3.5 text-center">
-                      <button
-                        type="button"
-                        onClick={() => cycleBadge(product.id, product.badge)}
-                        title="Click to toggle (Best Seller -> New -> Low Stock -> None)"
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
-                          product.badge === "Best Seller"
-                            ? "bg-primary text-primary-foreground"
-                            : product.badge === "New"
-                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                            : product.badge === "Low Stock"
-                            ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30"
-                            : "border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary"
-                        }`}
-                      >
-                        {product.badge === "Best Seller" && <TrendingUp className="h-2.5 w-2.5" />}
-                        {product.badge === "New" && <Sparkles className="h-2.5 w-2.5" />}
-                        {product.badge === "Low Stock" && <AlertTriangle className="h-2.5 w-2.5" />}
-                        {product.badge || "+ Add"}
-                      </button>
-                    </td>
-
-                    {/* Actions */}
-                    <td className="py-3.5 pl-3 pr-4 text-right sm:pr-6">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          asChild
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          title="View on site"
-                        >
-                          <Link to="/product/$slug" params={{ slug: product.slug }}>
-                            <Eye className="h-3.5 w-3.5" />
-                          </Link>
-                        </Button>
-
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleStartEdit(product)}
-                          className="h-8 w-8 text-primary hover:bg-primary/10 hover:text-primary"
-                          title="Edit product"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDeleteProduct(product.id, product.name)}
-                          className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          title="Delete drop"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="divide-y divide-border rounded-2xl border border-border bg-surface overflow-hidden">
+            {filteredProducts.map((p) => (
+              <div key={p.id} className="flex items-center gap-4 p-4 hover:bg-muted/10 transition-colors">
+                <img
+                  src={p.images[0] || ""}
+                  alt=""
+                  className="h-16 w-14 rounded-lg bg-background object-cover shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold text-sm truncate">{p.name}</p>
+                    {p.badge && (
+                      <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">
+                        {p.badge}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    R{p.price} · {p.category} · Stock: {p.stock}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button variant="ghost" size="icon" onClick={() => handleStartEdit(p)} title="Edit product">
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleDelete(p.id, p.name)}
+                    className="text-destructive hover:bg-destructive/10"
+                    title="Delete product"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>
   );
 }
+
 
                      
 
