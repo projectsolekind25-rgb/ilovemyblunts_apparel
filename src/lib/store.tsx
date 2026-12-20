@@ -13,6 +13,7 @@ import {
   products as defaultProducts,
   type Product,
 } from "@/data/products";
+import { externalSupabase } from "@/lib/supabase-external";
 
 export type CartLine = {
   id: string;
@@ -55,7 +56,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [cartOpen, setCartOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
-  const refreshCatalog = useCallback(() => {
+  const refreshCatalog = useCallback(async () => {
+    try {
+      const { data, error } = await externalSupabase
+        .from("products")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (!error && data && data.length > 0) {
+        const mapped: Product[] = data.map((row) => ({
+          id: row.id,
+          slug: row.slug,
+          name: row.name,
+          price: Number(row.price),
+          category: row.category,
+          images: Array.isArray(row.images) ? row.images : [],
+          badge: row.badge ?? undefined,
+          sizes: Array.isArray(row.sizes) ? row.sizes : ["S", "M", "L", "XL"],
+          stock: Number(row.stock ?? 0),
+          description: row.description ?? "",
+          createdAt: Number(row.created_at ?? Date.now()),
+          sold: Number(row.sold ?? 0),
+        }));
+        setCatalog(mapped);
+        window.localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(mapped));
+        return;
+      }
+    } catch {
+      // fallback to localStorage
+    }
     setCatalog(getCatalogProducts());
   }, []);
 
@@ -64,6 +93,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setWishlist(readArray<string>("ao_wishlist", []));
     setCatalog(getCatalogProducts());
     setHydrated(true);
+
+    // Initial Supabase fetch
+    void refreshCatalog();
 
     const handleStorage = (e: StorageEvent) => {
       if (e.key === CATALOG_STORAGE_KEY) {
@@ -152,3 +184,4 @@ export function useStore() {
   if (!context) throw new Error("useStore must be used inside StoreProvider");
   return context;
 }
+
