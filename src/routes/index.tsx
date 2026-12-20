@@ -48,13 +48,13 @@ function Index() {
     <div className="space-y-16 pb-24 sm:space-y-24 sm:pb-32">
       {/* Hero section: stretches full height down the screen */}
       <section className="relative flex h-[100svh] min-h-[100svh] flex-col justify-end overflow-hidden bg-hero text-white">
-        <video
+       <video
   autoPlay
   muted
   loop
   playsInline
   preload="auto"
-  poster={`${import.meta.env.BASE_URL}hero-poster.jpg`}
+  poster={`${import.meta.env.BASE_URL}hero.webp`}
   className="absolute inset-0 h-full w-full object-cover object-center"
 >
   <source src={heroVideo} type="video/mp4" />
