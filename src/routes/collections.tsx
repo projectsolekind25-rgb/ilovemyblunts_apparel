@@ -26,17 +26,20 @@ export const Route = createFileRoute("/collections")({
 const collections = [
   {
     name: "Monochrome Essentials",
-    count: "9 pieces",
+    category: "Tracksuits",
+    count: "Tracksuits & Outerwear",
     copy: "Quiet colour, strong construction. The foundation layer of the ILoveMyBlunts wardrobe.",
   },
   {
     name: "Main Street Utility",
-    count: "6 pieces",
+    category: "Tees",
+    count: "Tees & Tops",
     copy: "Street silhouettes made for the pace of Durban and beyond.",
   },
   {
     name: "Atelier Line",
-    count: "5 pieces",
+    category: "Polos",
+    count: "Polos & Knits",
     copy: "Small-run layers, made with movement and longevity in mind.",
   },
 ];
@@ -54,6 +57,7 @@ function Collections() {
           <Reveal key={collection.name} delay={index * 70}>
             <Link
               to="/shop"
+              search={{ category: collection.category }}
               className="group flex h-full flex-col justify-between rounded-2xl border border-border bg-surface p-7 sm:p-10 transition-colors hover:border-foreground/30"
             >
               <div className="space-y-4">
@@ -79,3 +83,4 @@ function Collections() {
     </div>
   );
 }
+
