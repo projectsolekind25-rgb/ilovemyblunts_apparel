@@ -2,7 +2,6 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Heart, Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { products } from "@/data/products";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { Wordmark } from "./Logo";
@@ -20,7 +19,7 @@ export function Nav() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const { count, setCartOpen, wishlist } = useStore();
+  const { count, setCartOpen, wishlist, catalog } = useStore();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const isHome = path === "/";
   const transparent = isHome && !scrolled && !searchOpen;
@@ -38,9 +37,9 @@ export function Nav() {
   }, [path]);
 
   const results = query.trim()
-    ? products
+    ? catalog
         .filter((product) => `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase()))
-        .slice(0, 5)
+        .slice(0, 6)
     : [];
 
   return (
@@ -142,8 +141,8 @@ export function Nav() {
                   params={{ slug: product.slug }}
                   className="flex items-center gap-4 rounded-lg px-3 py-3 hover:bg-surface"
                 >
-                  <img src={product.images[0] ?? ""} alt="" className="h-14 w-11 rounded-md object-cover" />
-                  <span className="text-sm">{product.name}</span>
+                  <img src={product.images[0] || ""} alt="" className="h-14 w-11 rounded-md object-cover bg-surface" />
+                  <span className="text-sm font-medium">{product.name}</span>
                   <span className="ml-auto text-xs text-muted-foreground">{product.category}</span>
                 </Link>
               ))}
@@ -188,3 +187,4 @@ export function Nav() {
     </header>
   );
 }
+
