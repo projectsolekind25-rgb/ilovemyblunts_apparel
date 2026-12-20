@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { Clock, Phone } from "lucide-react";
-import { toast } from "sonner";
+import { Clock, Phone, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/site/Reveal";
 import { WHATSAPP, WHATSAPP_LINK } from "@/data/products";
@@ -28,12 +27,16 @@ const hours = [
 ];
 
 function Contact() {
-  const [message, setMessage] = useState("");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [messageText, setMessageText] = useState("");
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setMessage("This form is not connected yet. Please contact us on WhatsApp.");
-    toast.info("Your message was not sent. Please use WhatsApp to reach us.");
+    const text = encodeURIComponent(
+      `*ILoveMyBlunts Inquiry*\nName: ${name}\nEmail: ${email}\n\n${messageText}`
+    );
+    window.open(`https://wa.me/27694308483?text=${text}`, "_blank");
   };
 
   return (
@@ -51,7 +54,9 @@ function Contact() {
                 <p className="eyebrow">Call or WhatsApp</p>
                 <a href={WHATSAPP_LINK} className="link-underline mt-3 block text-base">{WHATSAPP}</a>
                 <Button asChild className="mt-4">
-                  <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer">Chat on WhatsApp</a>
+                  <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="gap-2">
+                    <MessageCircle className="h-4 w-4" /> Chat on WhatsApp
+                  </a>
                 </Button>
               </div>
             </div>
@@ -74,22 +79,41 @@ function Contact() {
 
         <Reveal delay={90}>
           <form onSubmit={handleSubmit} className="rounded-xl border border-border p-5 sm:p-7">
-            <p className="eyebrow">Send a message</p>
+            <p className="eyebrow">Send a direct inquiry</p>
             <div className="mt-5 grid gap-4">
-              <Field label="Name" name="name" />
-              <Field label="Email" name="email" type="email" />
-              <Field label="Phone" name="phone" type="tel" required={false} />
+              <label className="grid gap-2">
+                <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Name</span>
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  className="h-12 rounded-full border border-border bg-transparent px-5 text-sm outline-none focus:border-ring"
+                />
+              </label>
+              <label className="grid gap-2">
+                <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Email</span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="h-12 rounded-full border border-border bg-transparent px-5 text-sm outline-none focus:border-ring"
+                />
+              </label>
               <label className="grid gap-2">
                 <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Message</span>
                 <textarea
                   required
-                  rows={5}
-                  name="message"
+                  rows={4}
+                  value={messageText}
+                  onChange={(e) => setMessageText(e.target.value)}
+                  placeholder="How can we help?"
                   className="rounded-lg border border-border bg-transparent p-4 text-sm outline-none focus:border-ring"
                 />
               </label>
-              <Button type="submit" size="lg">Send message</Button>
-              {message && <p role="status" className="text-xs text-muted-foreground">{message}</p>}
+              <Button type="submit" size="lg" className="gap-2">
+                <MessageCircle className="h-4 w-4" /> Send on WhatsApp
+              </Button>
             </div>
           </form>
         </Reveal>
@@ -98,16 +122,3 @@ function Contact() {
   );
 }
 
-function Field({ label, name, type = "text", required = true }: { label: string; name: string; type?: string; required?: boolean }) {
-  return (
-    <label className="grid gap-2">
-      <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
-      <input
-        name={name}
-        type={type}
-        required={required}
-        className="h-12 rounded-full border border-border bg-transparent px-5 text-sm outline-none focus:border-ring"
-      />
-    </label>
-  );
-}
