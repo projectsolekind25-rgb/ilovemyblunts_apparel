@@ -35,11 +35,13 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { catalog } = useStore();
-  const heroVideo = `${import.meta.env.BASE_URL}ILMB2.mp4`;
-  const campaignImage = `${import.meta.env.BASE_URL}ilmb-campaign-hero.jpg`;
+  const heroImage = `${import.meta.env.BASE_URL}ilmb-campaign-hero.jpg`;
+  const videoSource = `${import.meta.env.BASE_URL}video.mp4`;
 
   // Items with "New" badge or recent creations
-  const newArrivals = catalog.filter((p) => p.badge === "New" || p.createdAt >= 4);
+  const newArrivals = catalog.filter(
+    (p) => p.badge === "New" || p.createdAt >= 4,
+  );
 
   // Items with "Best Seller" badge or high sales
   const bestSellers = catalog.filter(
@@ -48,19 +50,17 @@ function Index() {
 
   return (
     <div className="space-y-16 pb-24 sm:space-y-24 sm:pb-32">
-      {/* Full-screen top hero video */}
+      {/* Full-screen homepage hero image */}
       <section className="relative flex h-[100svh] min-h-[100svh] flex-col justify-end overflow-hidden bg-hero text-white">
-        <video
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="auto"
-          poster={`${import.meta.env.BASE_URL}hero.webp`}
-          className="absolute inset-0 h-full w-full object-cover object-center"
-        >
-          <source src={heroVideo} type="video/mp4" />
-        </video>
+        <img
+          src={heroImage}
+          alt="Model wearing ILoveMyBlunts streetwear against a red backdrop"
+          fetchPriority="high"
+          decoding="async"
+          width={1280}
+          height={1600}
+          className="absolute inset-0 h-full w-full object-cover object-[center_20%]"
+        />
         <div className="absolute inset-0 hero-shade" />
 
         <div className="relative mx-auto w-full max-w-7xl px-4 pb-12 sm:px-6 sm:pb-16 lg:px-8 lg:pb-20">
@@ -159,26 +159,21 @@ function Index() {
         </Carousel>
       </Section>
 
-      {/* Portrait-friendly campaign image banner */}
+      {/* Motion Vision video banner — restored */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid overflow-hidden rounded-3xl border border-border bg-black shadow-2xl md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <div className="relative aspect-[4/5] overflow-hidden bg-surface md:aspect-auto md:min-h-[620px]">
-            <img
-              src={campaignImage}
-              alt="ILoveMyBlunts streetwear campaign"
-              loading="lazy"
-              width={1280}
-              height={1600}
-              className="absolute inset-0 h-full w-full object-cover object-center"
-            />
-          </div>
-
-          <div className="relative flex min-h-[360px] flex-col justify-center overflow-hidden bg-gradient-to-br from-[#3a0608] via-[#19090a] to-black p-6 sm:min-h-[420px] sm:p-10 lg:p-14">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
-            />
-            <div className="relative z-10 max-w-xl">
+        <div className="relative overflow-hidden rounded-3xl border border-border bg-surface shadow-2xl">
+          <video
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="h-[460px] w-full object-cover sm:h-[540px] lg:h-[620px]"
+          >
+            <source src={videoSource} type="video/mp4" />
+          </video>
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+          <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-10 lg:p-16">
+            <div className="max-w-xl">
               <p className="eyebrow text-primary">Motion · Vision</p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-4xl">
                 ILoveMyBlunts
