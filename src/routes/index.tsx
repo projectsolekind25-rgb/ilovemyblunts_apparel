@@ -36,17 +36,19 @@ export const Route = createFileRoute("/")({
 function Index() {
   const { catalog } = useStore();
   const heroVideo = `${import.meta.env.BASE_URL}ILMB2.mp4`;
-  const videoSource = `${import.meta.env.BASE_URL}video.mp4`;
+  const campaignImage = `${import.meta.env.BASE_URL}ilmb-campaign-hero.jpg`;
 
   // Items with "New" badge or recent creations
   const newArrivals = catalog.filter((p) => p.badge === "New" || p.createdAt >= 4);
 
   // Items with "Best Seller" badge or high sales
-  const bestSellers = catalog.filter((p) => p.badge === "Best Seller" || p.sold >= 150);
+  const bestSellers = catalog.filter(
+    (p) => p.badge === "Best Seller" || p.sold >= 150,
+  );
 
   return (
     <div className="space-y-16 pb-24 sm:space-y-24 sm:pb-32">
-      {/* Hero section: stretches full height down the screen */}
+      {/* Full-screen top hero video */}
       <section className="relative flex h-[100svh] min-h-[100svh] flex-col justify-end overflow-hidden bg-hero text-white">
         <video
           autoPlay
@@ -67,8 +69,8 @@ function Index() {
               Durban, South Africa · Autumn/Winter Drop
             </p>
             <p className="mt-3 text-sm text-white/90 sm:text-base">
-              Heavyweight cotton, architectural silhouettes, zero compromise. Built for those who
-              live with intention.
+              Heavyweight cotton, architectural silhouettes, zero compromise.
+              Built for those who live with intention.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Button asChild size="lg" className="gap-2">
@@ -76,7 +78,12 @@ function Index() {
                   Shop Drop <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
-              <Button asChild variant="outline" size="lg" className="border-white/20 bg-white/10 text-white backdrop-blur hover:bg-white/20">
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="border-white/20 bg-white/10 text-white backdrop-blur hover:bg-white/20"
+              >
                 <Link to="/collections">View Collections</Link>
               </Button>
             </div>
@@ -85,7 +92,7 @@ function Index() {
       </section>
 
       {/* Moving Marquee Ticker */}
-      <div className="border-y border-border/60 bg-surface/40 py-3 backdrop-blur overflow-hidden">
+      <div className="overflow-hidden border-y border-border/60 bg-surface/40 py-3 backdrop-blur">
         <div className="marquee-track flex w-max select-none gap-8 whitespace-nowrap text-xs font-semibold uppercase tracking-[0.25em] text-muted-foreground">
           {/* First loop track */}
           <span>Nationwide Courier · R95 Flat Rate</span>
@@ -126,7 +133,12 @@ function Index() {
       </div>
 
       {/* New Arrivals — Sideways Sliding Carousel */}
-      <Section eyebrow="Just landed" title="New arrivals" href="/shop" linkLabel="View all drops">
+      <Section
+        eyebrow="Just landed"
+        title="New arrivals"
+        href="/shop"
+        linkLabel="View all drops"
+      >
         <Carousel opts={{ align: "start", dragFree: true }} className="w-full">
           <div className="relative">
             <CarouselContent className="-ml-3 md:-ml-4">
@@ -139,35 +151,41 @@ function Index() {
                 </CarouselItem>
               ))}
             </CarouselContent>
-            <div className="hidden md:flex items-center justify-end gap-2 pt-4">
-              <CarouselPrevious className="static translate-y-0 h-9 w-9 border-border bg-surface/80 backdrop-blur" />
-              <CarouselNext className="static translate-y-0 h-9 w-9 border-border bg-surface/80 backdrop-blur" />
+            <div className="hidden items-center justify-end gap-2 pt-4 md:flex">
+              <CarouselPrevious className="static h-9 w-9 translate-y-0 border-border bg-surface/80 backdrop-blur" />
+              <CarouselNext className="static h-9 w-9 translate-y-0 border-border bg-surface/80 backdrop-blur" />
             </div>
           </div>
         </Carousel>
       </Section>
 
-      {/* Video Banner */}
+      {/* Portrait-friendly campaign image banner */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl border border-border bg-surface shadow-2xl">
-          <video
-            autoPlay
-            loop
-            muted
-            playsInline
-            className="h-[460px] w-full object-cover sm:h-[540px] lg:h-[620px]"
-          >
-            <source src={videoSource} type="video/mp4" />
-          </video>
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
-          <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-10 lg:p-16">
-            <div className="max-w-xl">
+        <div className="grid overflow-hidden rounded-3xl border border-border bg-black shadow-2xl md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <div className="relative aspect-[4/5] overflow-hidden bg-surface md:aspect-auto md:min-h-[620px]">
+            <img
+              src={campaignImage}
+              alt="ILoveMyBlunts streetwear campaign"
+              loading="lazy"
+              width={1280}
+              height={1600}
+              className="absolute inset-0 h-full w-full object-cover object-center"
+            />
+          </div>
+
+          <div className="relative flex min-h-[360px] flex-col justify-center overflow-hidden bg-gradient-to-br from-[#3a0608] via-[#19090a] to-black p-6 sm:min-h-[420px] sm:p-10 lg:p-14">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
+            />
+            <div className="relative z-10 max-w-xl">
               <p className="eyebrow text-primary">Motion · Vision</p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-4xl">
                 ILoveMyBlunts
               </h2>
               <p className="mt-3 text-sm text-neutral-300 sm:text-base">
-                Crafted for those who move with intention. Designed in Durban, worn everywhere.
+                Crafted for those who move with intention. Designed in Durban,
+                worn everywhere.
               </p>
               <div className="mt-6 flex items-center gap-3">
                 <Button asChild size="lg" className="gap-2">
@@ -182,7 +200,12 @@ function Index() {
       </section>
 
       {/* Best Sellers — Sideways Sliding Carousel */}
-      <Section eyebrow="Loved most" title="Best sellers" href="/shop" linkLabel="Shop all">
+      <Section
+        eyebrow="Loved most"
+        title="Best sellers"
+        href="/shop"
+        linkLabel="Shop all"
+      >
         <Carousel opts={{ align: "start", dragFree: true }} className="w-full">
           <div className="relative">
             <CarouselContent className="-ml-3 md:-ml-4">
@@ -195,9 +218,9 @@ function Index() {
                 </CarouselItem>
               ))}
             </CarouselContent>
-            <div className="hidden md:flex items-center justify-end gap-2 pt-4">
-              <CarouselPrevious className="static translate-y-0 h-9 w-9 border-border bg-surface/80 backdrop-blur" />
-              <CarouselNext className="static translate-y-0 h-9 w-9 border-border bg-surface/80 backdrop-blur" />
+            <div className="hidden items-center justify-end gap-2 pt-4 md:flex">
+              <CarouselPrevious className="static h-9 w-9 translate-y-0 border-border bg-surface/80 backdrop-blur" />
+              <CarouselNext className="static h-9 w-9 translate-y-0 border-border bg-surface/80 backdrop-blur" />
             </div>
           </div>
         </Carousel>
@@ -212,7 +235,8 @@ function Index() {
               Made in small batches. Never mass-produced.
             </h2>
             <p className="mt-4 text-sm text-muted-foreground sm:text-base">
-              Every drop is developed from custom patterns cut in Durban. When a run sells out, it’s archived.
+              Every drop is developed from custom patterns cut in Durban. When
+              a run sells out, it’s archived.
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
               <Button asChild>
@@ -248,7 +272,9 @@ function Section({
         <div className="mb-6 flex flex-col gap-2 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="eyebrow text-muted-foreground">{eyebrow}</p>
-            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{title}</h2>
+            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
+              {title}
+            </h2>
           </div>
           <Link
             to={href}
@@ -262,6 +288,7 @@ function Section({
     </section>
   );
 }
+
 
 
 
