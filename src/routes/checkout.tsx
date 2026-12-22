@@ -99,20 +99,20 @@ function Checkout() {
   }
 
   return (
-    <div className="mx-auto max-w-[1300px] px-5 pb-24 pt-28 sm:px-8 sm:pt-36 lg:px-10">
+    <div className="mx-auto max-w-[1300px] w-full min-w-0 overflow-x-hidden px-4 pb-24 pt-24 sm:px-8 sm:pt-36 lg:px-10">
       <div className="mb-8">
         <p className="eyebrow text-primary">Fast Checkout</p>
         <h1 className="display-xl mt-1 text-3xl sm:text-5xl">Complete Your Order</h1>
       </div>
 
-      <div className="grid gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:gap-14">
+      <div className="grid gap-8 lg:grid-cols-[1.25fr_0.75fr] lg:gap-14 min-w-0 w-full">
         {/* Single-Page Checkout Form */}
-        <form onSubmit={handleWhatsAppOrder} className="space-y-8">
+        <form onSubmit={handleWhatsAppOrder} className="min-w-0 w-full space-y-6 sm:space-y-8">
           {/* Section 1: Customer Details */}
-          <div className="rounded-2xl border border-border/80 bg-surface/50 p-6 sm:p-7 backdrop-blur space-y-4">
+          <div className="rounded-2xl border border-border/80 bg-surface/50 p-5 sm:p-7 backdrop-blur space-y-4">
             <div className="flex items-center gap-2.5 pb-2 border-b border-border/50">
-              <User className="h-4 w-4 text-primary" />
-              <h2 className="text-sm font-bold uppercase tracking-wider">1. Contact Information</h2>
+              <User className="h-4 w-4 text-primary shrink-0" />
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">1. Contact Information</h2>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -124,10 +124,10 @@ function Checkout() {
           </div>
 
           {/* Section 2: Delivery Address */}
-          <div className="rounded-2xl border border-border/80 bg-surface/50 p-6 sm:p-7 backdrop-blur space-y-4">
+          <div className="rounded-2xl border border-border/80 bg-surface/50 p-5 sm:p-7 backdrop-blur space-y-4">
             <div className="flex items-center gap-2.5 pb-2 border-b border-border/50">
-              <MapPin className="h-4 w-4 text-primary" />
-              <h2 className="text-sm font-bold uppercase tracking-wider">2. Delivery Address</h2>
+              <MapPin className="h-4 w-4 text-primary shrink-0" />
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">2. Delivery Address</h2>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -142,10 +142,10 @@ function Checkout() {
           </div>
 
           {/* Section 3: Shipping Courier */}
-          <div className="rounded-2xl border border-border/80 bg-surface/50 p-6 sm:p-7 backdrop-blur space-y-4">
+          <div className="rounded-2xl border border-border/80 bg-surface/50 p-5 sm:p-7 backdrop-blur space-y-4">
             <div className="flex items-center gap-2.5 pb-2 border-b border-border/50">
-              <Truck className="h-4 w-4 text-primary" />
-              <h2 className="text-sm font-bold uppercase tracking-wider">3. Courier Method</h2>
+              <Truck className="h-4 w-4 text-primary shrink-0" />
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider">3. Courier Method</h2>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {[
@@ -157,14 +157,14 @@ function Checkout() {
                   type="button"
                   onClick={() => setShippingMethod(option.id as "standard" | "express")}
                   className={cn(
-                    "flex flex-col justify-between rounded-xl border p-4 text-left transition-all",
+                    "flex flex-col justify-between rounded-xl border p-4 text-left transition-all min-w-0 w-full",
                     shippingMethod === option.id
                       ? "border-primary bg-primary/5 ring-1 ring-primary"
                       : "border-border hover:border-foreground/30"
                   )}
                 >
-                  <div>
-                    <span className="block text-sm font-semibold">{option.title}</span>
+                  <div className="min-w-0">
+                    <span className="block text-sm font-semibold truncate">{option.title}</span>
                     <span className="block text-xs text-muted-foreground mt-0.5">{option.detail}</span>
                   </div>
                   <span className="mt-3 block text-sm font-bold text-primary">
@@ -177,18 +177,22 @@ function Checkout() {
 
           {/* Submit Action */}
           <div className="pt-2">
-            <Button type="submit" size="lg" className="h-14 w-full gap-2.5 text-base font-semibold shadow-lg">
-              <MessageCircle className="h-5 w-5" />
-              Send Order via WhatsApp ({formatPrice(total)})
+            <Button
+              type="submit"
+              size="lg"
+              className="h-auto min-h-14 w-full gap-2 px-4 py-3.5 text-center text-sm sm:text-base font-semibold uppercase tracking-wider shadow-lg whitespace-normal leading-tight"
+            >
+              <MessageCircle className="h-5 w-5 shrink-0" />
+              <span>Send Order via WhatsApp ({formatPrice(total)})</span>
             </Button>
-            <p className="mt-3 text-center text-xs text-muted-foreground">
+            <p className="mt-3 text-center text-xs text-muted-foreground px-2">
               Your order details will be sent to WhatsApp ({WHATSAPP}) for instant confirmation and invoice.
             </p>
           </div>
         </form>
 
         {/* Order Summary Sidebar */}
-        <aside className="h-fit rounded-2xl border border-border/80 bg-surface p-6 sm:p-8">
+        <aside className="h-fit rounded-2xl border border-border/80 bg-surface p-5 sm:p-8 min-w-0 w-full">
           <p className="eyebrow text-primary">Order Summary</p>
           <ul className="mt-5 divide-y divide-border/40">
             {lines.map((line) => {
@@ -200,7 +204,7 @@ function Checkout() {
                     src={product.images[0] || ""}
                     alt=""
                     loading="lazy"
-                    className="h-20 w-16 rounded-lg object-cover bg-background border border-border/40"
+                    className="h-20 w-16 shrink-0 rounded-lg object-cover bg-background border border-border/40"
                   />
                   <div className="min-w-0 flex-1 text-sm">
                     <p className="truncate font-semibold">{product.name}</p>
@@ -253,7 +257,7 @@ function Field({
   placeholder?: string;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
   return (
-    <label className="grid gap-1.5">
+    <label className="grid gap-1.5 min-w-0 w-full">
       <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground font-semibold">
         {label} {required && <span className="text-primary">*</span>}
       </span>
@@ -264,10 +268,11 @@ function Field({
         onChange={onChange}
         required={required}
         placeholder={placeholder}
-        className="h-11 rounded-xl border border-border bg-background/50 px-4 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary placeholder:text-muted-foreground/40"
+        className="h-11 w-full min-w-0 rounded-xl border border-border bg-background/50 px-4 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary placeholder:text-muted-foreground/40"
         {...props}
       />
     </label>
   );
 }
+
 
