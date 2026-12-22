@@ -48,17 +48,17 @@ function Index() {
     <div className="space-y-16 pb-24 sm:space-y-24 sm:pb-32">
       {/* Hero section: stretches full height down the screen */}
       <section className="relative flex h-[100svh] min-h-[100svh] flex-col justify-end overflow-hidden bg-hero text-white">
-       <video
-  autoPlay
-  muted
-  loop
-  playsInline
-  preload="auto"
-  poster={`${import.meta.env.BASE_URL}hero.webp`}
-  className="absolute inset-0 h-full w-full object-cover object-center"
->
-  <source src={heroVideo} type="video/mp4" />
-</video>
+        <video
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          poster={`${import.meta.env.BASE_URL}hero.webp`}
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        >
+          <source src={heroVideo} type="video/mp4" />
+        </video>
         <div className="absolute inset-0 hero-shade" />
 
         <div className="relative mx-auto w-full max-w-7xl px-4 pb-12 sm:px-6 sm:pb-16 lg:px-8 lg:pb-20">
@@ -84,9 +84,10 @@ function Index() {
         </div>
       </section>
 
-      {/* Marquee ticker */}
+      {/* Moving Marquee Ticker */}
       <div className="border-y border-border/60 bg-surface/40 py-3 backdrop-blur overflow-hidden">
-        <div className="flex select-none gap-8 whitespace-nowrap text-xs font-semibold uppercase tracking-[0.25em] text-muted-foreground animate-marquee">
+        <div className="marquee-track flex w-max select-none gap-8 whitespace-nowrap text-xs font-semibold uppercase tracking-[0.25em] text-muted-foreground">
+          {/* First loop track */}
           <span>Nationwide Courier · R95 Flat Rate</span>
           <span>·</span>
           <span>Free delivery over R1,500</span>
@@ -102,6 +103,25 @@ function Index() {
           <span>Durban Atelier Design</span>
           <span>·</span>
           <span>Limited numbered runs</span>
+          <span>·</span>
+
+          {/* Duplicate track for seamless infinite scroll */}
+          <span>Nationwide Courier · R95 Flat Rate</span>
+          <span>·</span>
+          <span>Free delivery over R1,500</span>
+          <span>·</span>
+          <span>Durban Atelier Design</span>
+          <span>·</span>
+          <span>Limited numbered runs</span>
+          <span>·</span>
+          <span>Nationwide Courier · R95 Flat Rate</span>
+          <span>·</span>
+          <span>Free delivery over R1,500</span>
+          <span>·</span>
+          <span>Durban Atelier Design</span>
+          <span>·</span>
+          <span>Limited numbered runs</span>
+          <span>·</span>
         </div>
       </div>
 
@@ -242,6 +262,7 @@ function Section({
     </section>
   );
 }
+
 
 
 
