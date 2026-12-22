@@ -1,287 +1,140 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
-import { ProductCard } from "@/components/site/ProductCard";
-import { Reveal } from "@/components/site/Reveal";
-import { Button } from "@/components/ui/button";
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-} from "@/components/ui/carousel";
-import { useStore } from "@/lib/store";
+import { CATEGORIES, CURRENT_COLLECTION } from "@/lib/catalog";
+import { ImageSlot } from "@/components/site/ImageSlot";
+import { CATEGORY_IMAGES, HERO_IMAGE } from "@/lib/brand-images";
+import { pageHead } from "@/components/site/PageHead";
+import { SITE_BASE } from "@/lib/site-base";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "ILoveMyBlunts — Durban Streetwear" },
-      {
-        name: "description",
-        content:
-          "Streetwear crafted with purpose in Durban. Heavyweight tracksuits, boxy tees, clean polos and headwear.",
-      },
-      { property: "og:title", content: "ILoveMyBlunts — Durban Streetwear" },
-      {
-        property: "og:description",
-        content: "Streetwear crafted with purpose in Durban.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: () =>
+    pageHead(
+      "Black Monarchy — Exodus Collection 24/25",
+      "South African fashion house Black Monarchy. Discover the Exodus Collection 24/25.",
+    ),
   component: Index,
 });
 
-function Index() {
-  const { catalog } = useStore();
-  const heroImage = `${import.meta.env.BASE_URL}ilmb-campaign-hero.jpg`;
-  const videoSource = `${import.meta.env.BASE_URL}video.mp4`;
-
-  // Items with "New" badge or recent creations
-  const newArrivals = catalog.filter(
-    (p) => p.badge === "New" || p.createdAt >= 4,
-  );
-
-  // Items with "Best Seller" badge or high sales
-  const bestSellers = catalog.filter(
-    (p) => p.badge === "Best Seller" || p.sold >= 150,
-  );
-
+export default function Index() {
   return (
-    <div className="space-y-16 pb-24 sm:space-y-24 sm:pb-32">
-      {/* Full-screen homepage hero image */}
-      <section className="relative flex h-[100svh] min-h-[100svh] flex-col justify-end overflow-hidden bg-hero text-white">
+    <>
+      {/* 1. Full-bleed hero section */}
+      <section className="relative h-[100svh] min-h-[560px] w-full overflow-hidden bg-slot">
         <img
-          src={heroImage}
-          alt="Model wearing ILoveMyBlunts streetwear against a red backdrop"
+          src={HERO_IMAGE}
+          alt="Exodus Collection — model in the EXODUS tee at an arched church door"
           fetchPriority="high"
           decoding="async"
-          width={1280}
-          height={1600}
-          className="absolute inset-0 h-full w-full object-cover object-[center_20%]"
+          className="absolute inset-0 h-full w-full object-cover"
         />
-        <div className="absolute inset-0 hero-shade" />
 
-        <div className="relative mx-auto w-full max-w-7xl px-4 pb-12 sm:px-6 sm:pb-16 lg:px-8 lg:pb-20">
-          <div className="max-w-2xl">
-            <p className="eyebrow text-white/70">
-              Durban, South Africa · Autumn/Winter Drop
-            </p>
-            <p className="mt-3 text-sm text-white/90 sm:text-base">
-              Heavyweight cotton, architectural silhouettes, zero compromise.
-              Built for those who live with intention.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Button asChild size="lg" className="gap-2">
-                <Link to="/shop">
-                  Shop Drop <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="border-white/20 bg-white/10 text-white backdrop-blur hover:bg-white/20"
-              >
-                <Link to="/collections">View Collections</Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
+        {/* Subtle dark vignette only in dark mode; zero white fog in light mode */}
+        <div className="pointer-events-none absolute inset-0 hidden dark:block dark:bg-linear-to-t dark:from-black/70 dark:via-black/20 dark:to-transparent" />
 
-      {/* Moving Marquee Ticker */}
-      <div className="overflow-hidden border-y border-border/60 bg-surface/40 py-3 backdrop-blur">
-        <div className="marquee-track flex w-max select-none gap-8 whitespace-nowrap text-xs font-semibold uppercase tracking-[0.25em] text-muted-foreground">
-          {/* First loop track */}
-          <span>Nationwide Courier · R95 Flat Rate</span>
-          <span>·</span>
-          <span>Free delivery over R1,500</span>
-          <span>·</span>
-          <span>Durban Atelier Design</span>
-          <span>·</span>
-          <span>Limited numbered runs</span>
-          <span>·</span>
-          <span>Nationwide Courier · R95 Flat Rate</span>
-          <span>·</span>
-          <span>Free delivery over R1,500</span>
-          <span>·</span>
-          <span>Durban Atelier Design</span>
-          <span>·</span>
-          <span>Limited numbered runs</span>
-          <span>·</span>
-
-          {/* Duplicate track for seamless infinite scroll */}
-          <span>Nationwide Courier · R95 Flat Rate</span>
-          <span>·</span>
-          <span>Free delivery over R1,500</span>
-          <span>·</span>
-          <span>Durban Atelier Design</span>
-          <span>·</span>
-          <span>Limited numbered runs</span>
-          <span>·</span>
-          <span>Nationwide Courier · R95 Flat Rate</span>
-          <span>·</span>
-          <span>Free delivery over R1,500</span>
-          <span>·</span>
-          <span>Durban Atelier Design</span>
-          <span>·</span>
-          <span>Limited numbered runs</span>
-          <span>·</span>
-        </div>
-      </div>
-
-      {/* New Arrivals — Sideways Sliding Carousel */}
-      <Section
-        eyebrow="Just landed"
-        title="New arrivals"
-        href="/shop"
-        linkLabel="View all drops"
-      >
-        <Carousel opts={{ align: "start", dragFree: true }} className="w-full">
-          <div className="relative">
-            <CarouselContent className="-ml-3 md:-ml-4">
-              {newArrivals.map((product) => (
-                <CarouselItem
-                  key={product.id}
-                  className="basis-[70%] pl-3 sm:basis-[42%] md:basis-1/3 md:pl-4 lg:basis-1/4"
-                >
-                  <ProductCard product={product} />
-                </CarouselItem>
-              ))}
-            </CarouselContent>
-            <div className="hidden items-center justify-end gap-2 pt-4 md:flex">
-              <CarouselPrevious className="static h-9 w-9 translate-y-0 border-border bg-surface/80 backdrop-blur" />
-              <CarouselNext className="static h-9 w-9 translate-y-0 border-border bg-surface/80 backdrop-blur" />
-            </div>
-          </div>
-        </Carousel>
-      </Section>
-
-      {/* Motion Vision video banner — restored */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl border border-border bg-surface shadow-2xl">
-          <video
-            autoPlay
-            loop
-            muted
-            playsInline
-            className="h-[460px] w-full object-cover sm:h-[540px] lg:h-[620px]"
+        <div className="absolute inset-x-0 bottom-0 mx-auto max-w-[1440px] px-5 pb-8 md:px-8 md:pb-12">
+          <p className="rise text-[11px] uppercase tracking-[0.3em] text-white/80 drop-shadow-sm">
+            {CURRENT_COLLECTION.name} · {CURRENT_COLLECTION.season}
+          </p>
+          <h1 className="rise mt-2 sm:mt-3 font-serif text-[14vw] font-normal uppercase tracking-[0.14em] text-white drop-shadow-sm md:text-[8.5vw] lg:text-[7.5rem]">
+            Exodus
+          </h1>
+          <Link
+            to="/collections/$collection"
+            params={{ collection: CURRENT_COLLECTION.slug }}
+            className="press rise mt-5 sm:mt-6 inline-flex h-11 sm:h-12 items-center rounded-full bg-white px-6 sm:px-7 text-sm font-medium text-black transition-transform hover:opacity-90"
           >
-            <source src={videoSource} type="video/mp4" />
-          </video>
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
-          <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-10 lg:p-16">
-            <div className="max-w-xl">
-              <p className="eyebrow text-primary">Motion · Vision</p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-4xl">
-                ILoveMyBlunts
-              </h2>
-              <p className="mt-3 text-sm text-neutral-300 sm:text-base">
-                Crafted for those who move with intention. Designed in Durban,
-                worn everywhere.
-              </p>
-              <div className="mt-6 flex items-center gap-3">
-                <Button asChild size="lg" className="gap-2">
-                  <Link to="/collections">
-                    Explore collections <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          </div>
+            Shop Current Collection
+          </Link>
         </div>
       </section>
 
-      {/* Best Sellers — Sideways Sliding Carousel */}
-      <Section
-        eyebrow="Loved most"
-        title="Best sellers"
-        href="/shop"
-        linkLabel="Shop all"
+      {/* 2. Editorial Interlude: New Stacked Logo + Single-line Slogan */}
+      <section
+        aria-label="Brand manifesto"
+        className="relative border-y border-border/60 bg-background py-8 text-center sm:py-10 md:py-12"
       >
-        <Carousel opts={{ align: "start", dragFree: true }} className="w-full">
-          <div className="relative">
-            <CarouselContent className="-ml-3 md:-ml-4">
-              {bestSellers.map((product) => (
-                <CarouselItem
-                  key={product.id}
-                  className="basis-[70%] pl-3 sm:basis-[42%] md:basis-1/3 md:pl-4 lg:basis-1/4"
-                >
-                  <ProductCard product={product} />
-                </CarouselItem>
-              ))}
-            </CarouselContent>
-            <div className="hidden items-center justify-end gap-2 pt-4 md:flex">
-              <CarouselPrevious className="static h-9 w-9 translate-y-0 border-border bg-surface/80 backdrop-blur" />
-              <CarouselNext className="static h-9 w-9 translate-y-0 border-border bg-surface/80 backdrop-blur" />
-            </div>
-          </div>
-        </Carousel>
-      </Section>
+        <div className="mx-auto flex max-w-xl flex-col items-center px-5">
+          <img
+            src={`${SITE_BASE}black-monarchy-wordmark.png`}
+            alt="Black Monarchy"
+            width={1232}
+            height={1277}
+            loading="lazy"
+            decoding="async"
+            className="h-auto w-28 object-contain invert dark:invert-0 sm:w-32 md:w-36"
+          />
 
-      {/* Studio callout */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-surface via-surface/80 to-surface/40 p-8 sm:p-14">
-          <div className="relative z-10 max-w-2xl">
-            <span className="eyebrow text-primary">The Atelier</span>
-            <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-4xl">
-              Made in small batches. Never mass-produced.
-            </h2>
-            <p className="mt-4 text-sm text-muted-foreground sm:text-base">
-              Every drop is developed from custom patterns cut in Durban. When
-              a run sells out, it’s archived.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-4">
-              <Button asChild>
-                <Link to="/about">Our Story</Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link to="/contact">Get in Touch</Link>
-              </Button>
-            </div>
+          <h2 className="mt-3 font-serif text-[11px] font-normal uppercase tracking-[0.22em] text-foreground/80 whitespace-nowrap sm:text-xs md:text-sm">
+            Now Everything Changes
+          </h2>
+
+          <div className="mt-2.5 flex items-center gap-3">
+            <span className="h-px w-6 bg-border sm:w-8" />
+            <span className="text-[9px] uppercase tracking-[0.3em] text-muted-foreground sm:text-[10px]">
+            </span>
+            <span className="h-px w-6 bg-border sm:w-8" />
           </div>
         </div>
       </section>
-    </div>
+
+      {/* 3. Borderless Editorial Category Grid */}
+      <section
+        aria-label="Shop by category"
+        className="mx-auto max-w-[1440px] px-5 pt-6 pb-12 sm:pt-8 sm:pb-14 md:px-8 md:pt-10 md:pb-16"
+      >
+        <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
+          {CATEGORIES.map((c) => (
+            <Link
+              key={c.slug}
+              to="/shop/$category"
+              params={{ category: c.slug }}
+              data-cat={c.slug}
+              className="group relative block overflow-hidden rounded-none bg-slot transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.99]"
+            >
+              <ImageSlot
+                ratio="3/4"
+                src={CATEGORY_IMAGES[c.slug]}
+                alt={c.name}
+                className="[&_img]:transition-transform [&_img]:duration-700 [&_img]:ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:[&_img]:scale-105"
+              />
+
+              {/* Dark bottom gradient for legible text over photography */}
+              <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-transparent transition-opacity duration-300 group-hover:from-black/90" />
+
+              <div className="absolute inset-x-0 bottom-0 p-5 md:p-6">
+                <h3 className="inline-block font-serif text-2xl font-normal uppercase tracking-[0.14em] text-white transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-2 group-active:scale-95 sm:text-3xl md:text-2xl xl:text-3xl">
+                  {c.name}
+                </h3>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* 4. Brand Story */}
+      <section aria-label="About Black Monarchy" className="border-t border-border bg-background">
+        <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 py-20 md:grid-cols-12 md:px-8 md:py-24">
+          <ImageSlot ratio="4/5" label="About" className="md:col-span-7" />
+          <div className="md:col-span-4 md:col-start-9">
+            <p className="text-[11px] uppercase tracking-[0.3em] text-muted-foreground">Brand Story</p>
+            <h2 className="mt-4 font-serif text-4xl font-normal uppercase tracking-[0.08em] md:text-5xl">
+              Born to rule the street.
+            </h2>
+            <p className="mt-6 text-[15px] leading-[1.8] text-muted-foreground">
+              Black Monarchy is a South African label built on the idea that what you wear is a declaration. Every piece is designed to carry weight — in fabric, in fit and in meaning.
+            </p>
+            <Link
+              to="/about"
+              className="press mt-8 inline-flex h-12 items-center rounded-full border border-foreground px-7 text-sm font-medium"
+            >
+              Read Our Story
+            </Link>
+          </div>
+        </div>
+      </section>
+    </>
   );
 }
 
-function Section({
-  eyebrow,
-  title,
-  href,
-  linkLabel,
-  children,
-}: {
-  eyebrow: string;
-  title: string;
-  href: string;
-  linkLabel: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-      <Reveal>
-        <div className="mb-6 flex flex-col gap-2 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="eyebrow text-muted-foreground">{eyebrow}</p>
-            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
-              {title}
-            </h2>
-          </div>
-          <Link
-            to={href}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
-          >
-            {linkLabel} <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </Reveal>
-      {children}
-    </section>
-  );
 }
 
 
