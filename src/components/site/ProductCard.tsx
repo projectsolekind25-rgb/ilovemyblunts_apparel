@@ -5,7 +5,13 @@ import { formatPrice, type Product } from "@/data/products";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
+export function ProductCard({
+  product,
+  priority = false,
+}: {
+  product: Product;
+  priority?: boolean;
+}) {
   const { add, wishlist, toggleWishlist } = useStore();
   const liked = wishlist.includes(product.id);
   const soldOut = product.stock === 0;
@@ -46,7 +52,9 @@ export function ProductCard({ product, priority = false }: { product: Product; p
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center text-muted-foreground/50">
               <ImageIcon className="h-8 w-8 stroke-[1.25]" />
-              <span className="text-[10px] uppercase tracking-wider font-medium">Photo coming soon</span>
+              <span className="text-[10px] font-medium uppercase tracking-wider">
+                Photo coming soon
+              </span>
             </div>
           )}
 
@@ -62,11 +70,26 @@ export function ProductCard({ product, priority = false }: { product: Product; p
         type="button"
         variant="ghost"
         size="icon"
-        aria-label={liked ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
-        onClick={() => toggleWishlist(product.id)}
-        className="absolute right-3 top-3 bg-background/90 opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+        aria-pressed={liked}
+        aria-label={
+          liked
+            ? `Remove ${product.name} from wishlist`
+            : `Save ${product.name} to wishlist`
+        }
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleWishlist(product.id);
+        }}
+        className="absolute right-3 top-3 z-10 h-9 w-9 rounded-full border border-border/60 bg-background/90 text-foreground backdrop-blur transition-[transform,background-color,color] hover:bg-background active:scale-95"
       >
-        <Heart className={cn("h-4 w-4", liked && "fill-current")} strokeWidth={1.5} />
+        <Heart
+          className={cn(
+            "h-4 w-4 transition-colors",
+            liked ? "fill-primary text-primary" : "text-foreground",
+          )}
+          strokeWidth={1.75}
+        />
       </Button>
 
       {!soldOut && quickSize && (
@@ -96,3 +119,4 @@ export function ProductCard({ product, priority = false }: { product: Product; p
     </article>
   );
 }
+
